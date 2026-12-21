@@ -108,9 +108,8 @@ Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
 
 ## Known follow-ups (documented, not done)
 
-- Playwright E2E: the browser download is slow on this network; the smoke
-  suite is written (`apps/web/e2e`) and authenticated flows still need a
-  seeded test database.
+- Playwright E2E: the smoke suite runs (`pnpm --filter @jobsafe/web test:e2e`);
+  authenticated flows still need a seeded test database.
 - One-click capture for specifically permitted sites only (PRD 5.1 "later";
   requires written approval and the remote switch).
 - AI mode for `eval/run-eval.ts` (manual runs once a Groq key exists).

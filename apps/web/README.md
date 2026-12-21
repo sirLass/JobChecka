@@ -47,6 +47,7 @@ Supabase runbook `DOCUMENTATION/supabase-setup.md`.
    pnpm dev:web        # http://localhost:3000
    ```
    Typecheck / lint / build: `pnpm typecheck` / `pnpm lint` / `pnpm build:web`.
+   E2E smoke tests (Playwright): `pnpm --filter @jobsafe/web test:e2e`.
 
 ## What to test (Phase 1 exit criteria)
 
