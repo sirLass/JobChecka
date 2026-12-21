@@ -183,14 +183,27 @@ async function main(): Promise<void> {
     };
 
     if (!payload.description) {
+      // Editable fallback: pre-fill the dashboard form with whatever metadata
+      // was readable. Only short fields go in the URL, never the post body.
+      const prefill = new URLSearchParams({ source_url: location.href });
+      for (const key of [
+        "title",
+        "company_name",
+        "location",
+        "work_type",
+        "salary_text",
+      ] as const) {
+        const value = payload[key];
+        if (value) prefill.set(key, value.slice(0, 500));
+      }
       ui.render({
         heading: "Could not read this page",
         tone: "warn",
         body: "The job post text was not found. The site layout may have changed.",
         link: apiBaseUrl
           ? {
-              label: "Paste the post in the dashboard instead",
-              href: `${apiBaseUrl}${WEB_PATHS.newJob}`,
+              label: "Open the paste form (pre-filled)",
+              href: `${apiBaseUrl}${WEB_PATHS.newJob}?${prefill.toString()}`,
             }
           : undefined,
       });

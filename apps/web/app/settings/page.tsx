@@ -1,13 +1,27 @@
 import type { Metadata } from "next";
+import { AiChecksToggle } from "@/components/ai-checks-toggle";
 import { DeleteAllJobs } from "@/components/delete-all-jobs";
 import { DeleteAccount } from "@/components/delete-account";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Settings",
 };
 
-export default function SettingsPage() {
+async function readAiChecksEnabled(): Promise<boolean> {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.rpc("my_ai_checks_enabled");
+    return data !== false;
+  } catch {
+    return true; // unconfigured / migration not applied: default on
+  }
+}
+
+export default async function SettingsPage() {
+  const aiChecksEnabled = await readAiChecksEnabled();
+
   return (
     <section className="w-full max-w-2xl">
       <h1 className="mb-6 text-xl font-bold tracking-tight">Settings</h1>
@@ -35,6 +49,18 @@ export default function SettingsPage() {
             >
               Download JSON
             </a>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Checks &amp; AI</CardTitle>
+            <CardDescription>
+              Control whether saved posts get the deeper AI explanation.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AiChecksToggle initialEnabled={aiChecksEnabled} />
           </CardContent>
         </Card>
 

@@ -46,6 +46,30 @@ Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
 - **Secrets**: root `.env` only, gitleaks still enforced in CI.
 - **Next.js security upgrade**: 16.4.3 → 16.5.3 (`experimental.agentUpgrade`).
 
+### PRD gap-closing (dashboard/product review)
+
+- **Job list risk badge + risk filter** (PRD 5.3): `jobs.latest_risk_level`,
+  `latest_check_status`, `latest_check_at` are kept in sync by a trigger on
+  `scam_checks`, so badges are instant and the filter is a plain indexed
+  equality (`0005_phase5_prd_gaps.sql`).
+- **AI-check toggle** in Settings (PRD 5.3): `profiles.ai_checks_enabled` with
+  security-definer get/set functions; the worker skips AI work when off (rules
+  still run, nothing is sent to the AI provider).
+- **Status history** on the job detail page (PRD 5.3): `application_events`
+  rows are written on every status change (and seeded for existing rows), shown
+  in the detail sidebar, and included in the JSON/CSV export.
+- **Verification shortcuts completed** (PRD 5.4): SEC, DMW (abroad posts),
+  "[company] scam" and "[company] reviews" searches, domain registration
+  lookup (RDAP) when the post names a company domain, platform safety guide,
+  DOLE fallback; duplicates removed, capped at 5.
+- **Pre-filled capture fallback** (PRD 5.1): when the extension cannot read a
+  post, its panel links to the paste form pre-filled with the captured metadata
+  (title, company, location, work type, salary, source URL - never the post body).
+- **Admin report moderation queue** (PRD 5.5): `/admin/reports` lists
+  unreviewed/reviewed scam, false-alarm, and helpful feedback with identity keys
+  and reason; "Mark reviewed" writes `reviewed_at`/`reviewed_by` and an audit
+  entry.
+
 ## Checks
 
 - `pnpm typecheck` / `lint` / `format:check` ✅
@@ -71,6 +95,8 @@ Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
 
 - Local rules pre-run in the extension for auto-check (the engine lives in
   `apps/web`; moving it to `packages/shared` is the prerequisite).
+- "Track this job?" prompt after the site's own Apply button, and optional
+  browser notifications on risk upgrades (Chrome optional permissions).
 - Warning-list import tool (official sources have no documented APIs; terms
   must be respected).
 - AI mode for `eval/run-eval.ts` (manual runs once a Groq key exists).

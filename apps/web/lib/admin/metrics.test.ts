@@ -42,6 +42,7 @@ function metrics(overrides: Partial<AdminMetrics["checks"]> = {}): AdminMetrics 
       usage7d: { promptTokens: 0, completionTokens: 0, totalTokens: 0, avgDurationMs: null },
       ...overrides,
     },
+    reports: { pending: 0, last7d: 0 },
     audit: { lastActionAt: null },
   };
 }

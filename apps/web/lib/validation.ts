@@ -16,6 +16,9 @@ export const APPLICATION_STATUS_VALUES = [
   "rejected",
 ] as const;
 
+/** Mirrors RISK_LEVELS in @jobsafe/shared, kept local for z.enum's tuple type. */
+export const RISK_LEVEL_VALUES = ["low_signals", "caution", "high_risk"] as const;
+
 /** http(s):// URL that parses; used for source_url fields. */
 function isHttpUrl(value: string): boolean {
   try {
@@ -87,6 +90,7 @@ export const jobsListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   platform: z.enum(JOB_SOURCES).optional(),
   status: z.enum(APPLICATION_STATUS_VALUES).optional(),
+  risk: z.enum(RISK_LEVEL_VALUES).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -100,4 +104,9 @@ export const reportCreateSchema = z.object({
 /** Admin: suspend (ban at the auth level) or unsuspend an account. */
 export const adminSuspendSchema = z.object({
   suspended: z.boolean(),
+});
+
+/** Settings: per-user AI explanation toggle. */
+export const aiChecksSchema = z.object({
+  enabled: z.boolean(),
 });

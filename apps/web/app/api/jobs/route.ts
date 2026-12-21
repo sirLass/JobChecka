@@ -55,6 +55,7 @@ export async function GET(request: NextRequest) {
     }
     if (params.platform) query = query.eq("source_platform", params.platform);
     if (params.status) query = query.eq("applications.status", params.status);
+    if (params.risk) query = query.eq("latest_risk_level", params.risk);
 
     const { data, count, error } = await query;
     if (error) throw new ApiError(500, "Could not load jobs");

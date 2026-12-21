@@ -58,6 +58,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       .eq("id", id)
       .maybeSingle();
     let checkRow: ScamCheckView | null = null;
+    let events: { status: string; created_at: string }[] = [];
     if (row) {
       const { data: checks } = await supabase
         .from("scam_checks")
@@ -66,8 +67,16 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         .order("created_at", { ascending: false })
         .limit(1);
       checkRow = (checks?.[0] as unknown as ScamCheckView) ?? null;
+
+      const { data: history } = await supabase
+        .from("application_events")
+        .select("status, created_at")
+        .eq("job_id", id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      events = (history ?? []) as { status: string; created_at: string }[];
     }
-    data = row ? { row, check: checkRow } : null;
+    data = row ? { row, check: checkRow, events } : null;
   } catch (e) {
     notConfigured = e instanceof Error && e.message.includes("NEXT_PUBLIC_SUPABASE");
     if (!notConfigured) throw e;
@@ -91,9 +100,10 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   // RLS scopes this to the owner; null here means "not yours / gone".
   if (!data) notFound();
 
-  const { row, check } = data as unknown as {
+  const { row, check, events } = data as unknown as {
     row: JobDetail;
     check: ScamCheckView | null;
+    events: { status: string; created_at: string }[];
   };
   const job = row;
   const application = job.applications?.[0];
@@ -185,6 +195,23 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 initialStatus={status}
                 initialNotes={application?.notes ?? ""}
               />
+              {events.length > 0 ? (
+                <div className="mt-4 border-t border-zinc-200 pt-3">
+                  <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+                    Status history
+                  </h3>
+                  <ol className="mt-2 flex flex-col gap-1 text-sm text-zinc-700">
+                    {events.map((event, i) => (
+                      <li key={`${event.created_at}-${i}`} className="flex justify-between gap-2">
+                        <span className="capitalize">{event.status}</span>
+                        <span className="text-xs text-zinc-500">
+                          {formatDateTime(event.created_at)}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
 

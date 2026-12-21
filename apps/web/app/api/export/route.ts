@@ -21,6 +21,7 @@ interface ExportJob {
   content_hash: string;
   captured_at: string;
   applications: { status: string; notes: string | null; applied_at: string | null }[] | null;
+  application_events: { status: string; created_at: string }[] | null;
 }
 
 const CSV_HEADERS = [
@@ -36,6 +37,7 @@ const CSV_HEADERS = [
   "status",
   "applied_at",
   "notes",
+  "status_history",
   "description",
   "contact_text",
 ] as const;
@@ -63,7 +65,9 @@ export async function GET(request: NextRequest) {
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await supabase
         .from("jobs")
-        .select("*, applications(status, notes, applied_at)")
+        .select(
+          "*, applications(status, notes, applied_at), application_events(status, created_at)",
+        )
         .order("captured_at", { ascending: false })
         .range(from, from + PAGE - 1);
       if (error) throw new ApiError(500, "Could not export your data");
@@ -93,6 +97,9 @@ export async function GET(request: NextRequest) {
             app?.status ?? "saved",
             app?.applied_at,
             app?.notes,
+            (job.application_events ?? [])
+              .map((event) => `${event.status}@${event.created_at}`)
+              .join(" | "),
             job.description,
             job.contact_text,
           ]

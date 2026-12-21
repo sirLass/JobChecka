@@ -125,11 +125,12 @@ also answers CORS preflight for the Chrome extension.
 ## Admin dashboard (Phase 5)
 
 `/admin` (overview), `/admin/users` (account metadata, suspend/delete),
-`/admin/health` (queue, failures, audit trail, alert thresholds), `/mfa`
-(TOTP setup). Access is server-checked membership in `admin_users`; non-admins
-get a 404. Enrolled admins must reach `aal2` (verified 2FA) before using it.
-Admins see metadata only - never job posts, notes, or check results - and every
-account action is written to `admin_audit_log`.
+`/admin/reports` (moderation queue), `/admin/health` (queue, failures, audit
+trail, alert thresholds), `/mfa` (TOTP setup). Access is server-checked
+membership in `admin_users`; non-admins get a 404. Enrolled admins must reach
+`aal2` (verified 2FA) before using it. Admins see metadata only - never job
+posts, notes, or check results - and every account action is written to
+`admin_audit_log`.
 
 ## Security posture
 

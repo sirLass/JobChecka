@@ -36,6 +36,8 @@ interface JobRow {
   source_platform: string;
   source_url: string | null;
   captured_at: string;
+  latest_risk_level: string | null;
+  latest_check_status: string | null;
   applications:
     | {
         status: string;
@@ -51,6 +53,24 @@ const PLATFORM_LABELS: Record<string, string> = {
   manual: "Manual",
 };
 
+const RISK_FILTER_OPTIONS = [
+  { value: "high_risk", label: "Warning signs found" },
+  { value: "caution", label: "Some warning signs" },
+  { value: "low_signals", label: "No red flags found" },
+] as const;
+
+const RISK_BADGE_LABELS: Record<string, string> = {
+  high_risk: "Warning signs",
+  caution: "Some signs",
+  low_signals: "No flags",
+};
+
+function riskBadgeClass(risk: string): string {
+  if (risk === "high_risk") return "bg-red-100 text-red-800";
+  if (risk === "caution") return "bg-amber-100 text-amber-800";
+  return "bg-emerald-100 text-emerald-800";
+}
+
 export default async function JobsPage({
   searchParams,
 }: {
@@ -62,6 +82,7 @@ export default async function JobsPage({
     q: typeof sp.q === "string" ? sp.q : undefined,
     platform: typeof sp.platform === "string" ? sp.platform : undefined,
     status: typeof sp.status === "string" ? sp.status : undefined,
+    risk: typeof sp.risk === "string" ? sp.risk : undefined,
     page: typeof sp.page === "string" ? sp.page : undefined,
     limit: typeof sp.limit === "string" ? sp.limit : undefined,
   });
@@ -120,6 +141,7 @@ export default async function JobsPage({
     if (params.q) usp.set("q", params.q);
     if (params.platform) usp.set("platform", params.platform);
     if (params.status) usp.set("status", params.status);
+    if (params.risk) usp.set("risk", params.risk);
     if (page > 1) usp.set("page", String(page));
     const s = usp.toString();
     return s ? `/dashboard?${s}` : "/dashboard";
@@ -175,6 +197,22 @@ export default async function JobsPage({
               {APPLICATION_STATUS_VALUES.map((status) => (
                 <option key={status} value={status}>
                   {status[0]?.toUpperCase() + status.slice(1)}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="sm:w-48">
+            <Label htmlFor="risk">Risk</Label>
+            <Select
+              id="risk"
+              name="risk"
+              defaultValue={params.risk ?? ""}
+              className="mt-1 bg-white"
+            >
+              <option value="">All risk levels</option>
+              {RISK_FILTER_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </Select>
@@ -240,10 +278,24 @@ export default async function JobsPage({
                         "No company given"}
                     </p>
                     <p className="mt-2 line-clamp-2 text-sm text-zinc-700">{job.description}</p>
-                    <p className="mt-2 text-xs text-zinc-400">
-                      {PLATFORM_LABELS[job.source_platform] ?? job.source_platform} ·{" "}
-                      {formatDateTime(job.captured_at)}
-                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                      {job.latest_risk_level ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-medium ${riskBadgeClass(job.latest_risk_level)}`}
+                        >
+                          {RISK_BADGE_LABELS[job.latest_risk_level] ?? job.latest_risk_level}
+                          {job.latest_check_status === "pending" ? " · checking" : ""}
+                        </span>
+                      ) : job.latest_check_status === "pending" ? (
+                        <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-medium text-zinc-600">
+                          Checking…
+                        </span>
+                      ) : null}
+                      <span className="text-zinc-400">
+                        {PLATFORM_LABELS[job.source_platform] ?? job.source_platform} ·{" "}
+                        {formatDateTime(job.captured_at)}
+                      </span>
+                    </div>
                   </CardContent>
                 </Card>
               </li>
@@ -259,6 +311,7 @@ export default async function JobsPage({
                   <TableHead scope="col">Company</TableHead>
                   <TableHead scope="col">Location</TableHead>
                   <TableHead scope="col">Status</TableHead>
+                  <TableHead scope="col">Risk</TableHead>
                   <TableHead scope="col">Source</TableHead>
                   <TableHead scope="col">Saved</TableHead>
                 </TableRow>
@@ -280,6 +333,18 @@ export default async function JobsPage({
                       <Badge className={statusBadgeClass(job.applications?.[0]?.status ?? "saved")}>
                         {job.applications?.[0]?.status ?? "saved"}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {job.latest_risk_level ? (
+                        <Badge className={riskBadgeClass(job.latest_risk_level)}>
+                          {RISK_BADGE_LABELS[job.latest_risk_level] ?? job.latest_risk_level}
+                          {job.latest_check_status === "pending" ? " · checking" : ""}
+                        </Badge>
+                      ) : job.latest_check_status === "pending" ? (
+                        <span className="text-xs text-zinc-500">Checking…</span>
+                      ) : (
+                        <span className="text-xs text-zinc-400">—</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       {PLATFORM_LABELS[job.source_platform] ?? job.source_platform}

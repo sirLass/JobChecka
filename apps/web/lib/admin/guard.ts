@@ -60,7 +60,7 @@ export async function requireAdmin(): Promise<AdminContext> {
 
 export interface AuditEntry {
   admin_id: string;
-  action: "suspend_user" | "unsuspend_user" | "delete_user";
+  action: "suspend_user" | "unsuspend_user" | "delete_user" | "review_report";
   target_user_id: string | null;
 }
 

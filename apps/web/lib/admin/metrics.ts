@@ -75,6 +75,7 @@ export interface AdminMetrics {
     aiCalls7d: number;
     usage7d: UsageSummary;
   };
+  reports: { pending: number; last7d: number };
   audit: { lastActionAt: string | null };
 }
 
@@ -123,6 +124,8 @@ export async function loadAdminMetrics(
     checksFailed7d,
     aiToday,
     ai7d,
+    reportsPending,
+    reports7d,
   ] = await Promise.all([
     count(admin.from("profiles").select("id", { count: "exact", head: true })),
     count(
@@ -190,6 +193,12 @@ export async function loadAdminMetrics(
         .eq("used_ai", true)
         .gte("created_at", since7d),
     ),
+    count(
+      admin.from("reports").select("id", { count: "exact", head: true }).is("reviewed_at", null),
+    ),
+    count(
+      admin.from("reports").select("id", { count: "exact", head: true }).gte("created_at", since7d),
+    ),
   ]);
 
   const bySource7d: Record<string, number> = {};
@@ -242,6 +251,7 @@ export async function loadAdminMetrics(
       aiCalls7d: ai7d,
       usage7d: sumUsage((usageRows ?? []) as UsageRow[]),
     },
+    reports: { pending: reportsPending, last7d: reports7d },
     audit: {
       lastActionAt: (lastAudit?.[0] as { created_at?: string } | undefined)?.created_at ?? null,
     },

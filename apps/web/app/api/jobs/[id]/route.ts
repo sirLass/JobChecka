@@ -104,6 +104,18 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
         });
         if (error) throw new ApiError(500, "Could not set the status");
       }
+
+      // Status history (PRD 5.3 job detail). Non-fatal: the status is saved.
+      if (body.status !== undefined && body.status !== app?.status) {
+        const { error: eventError } = await supabase.from("application_events").insert({
+          job_id: id,
+          user_id: user.id,
+          status: body.status,
+        });
+        if (eventError) {
+          console.error("[api/jobs] status event insert failed:", eventError.code);
+        }
+      }
     }
 
     const { data: job } = await supabase

@@ -35,9 +35,9 @@ const INITIAL: FieldState = {
 const WORK_TYPES = ["full-time", "part-time", "contract", "internship", "freelance", "other"];
 
 /** "Add job manually / paste post" form — becomes the paste feature. */
-export function JobForm() {
+export function JobForm({ initial }: { initial?: Partial<FieldState> }) {
   const router = useRouter();
-  const [fields, setFields] = useState<FieldState>(INITIAL);
+  const [fields, setFields] = useState<FieldState>({ ...INITIAL, ...initial });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

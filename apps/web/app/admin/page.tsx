@@ -101,6 +101,8 @@ export default async function AdminOverviewPage() {
             .map(([level, count]) => `${level}: ${count}`)
             .join(" · ")}
         />
+        <Stat label="Reports pending" value={metrics.reports.pending} />
+        <Stat label="Reports (7d)" value={metrics.reports.last7d} />
       </Group>
 
       <Group title="AI usage">
