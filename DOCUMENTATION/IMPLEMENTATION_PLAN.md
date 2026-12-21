@@ -8,17 +8,18 @@ Companion to `PRD.md`. Build order is designed so each phase is testable on its 
 
 ## 1. Tech Stack
 
-| Layer           | Choice                                                                        | Why                                           |
-| --------------- | ----------------------------------------------------------------------------- | --------------------------------------------- |
-| Extension       | TypeScript, Manifest V3, Vite + a Chrome extension plugin (e.g. WXT or CRXJS) | Typed, fast builds, MV3 support               |
-| Dashboard + API | Next.js (App Router) + TypeScript                                             | One codebase for responsive UI and API routes |
-| UI              | Tailwind CSS + shadcn/ui                                                      | Fast, responsive, accessible components       |
-| Auth + DB       | Supabase (Postgres, Auth, Row Level Security)                                 | Auth and RLS built in, generous free tier     |
-| AI              | Groq API, local tool calling (`groq-sdk`)                                     | Fast inference, OpenAI-style function calling |
-| Validation      | Zod                                                                           | Validate API input and model output           |
-| Hosting         | Vercel (web/API), Chrome Web Store (extension)                                | Simple deploys                                |
-| Testing         | Vitest (unit), Playwright (dashboard e2e), manual extension tests             | Covers the main layers                        |
-| Monitoring      | Sentry (no post content), basic uptime check                                  | Catch errors safely                           |
+| Layer           | Choice                                                          | Why                                           |
+| --------------- | --------------------------------------------------------------- | --------------------------------------------- |
+| Extension       | TypeScript, Manifest V3, esbuild, Chrome side panel API         | No page access; typed, fast builds            |
+| OCR             | Tesseract.js, fully bundled (worker + WASM + English data)      | Screenshot text without sending the image     |
+| Dashboard + API | Next.js (App Router) + TypeScript                               | One codebase for responsive UI and API routes |
+| UI              | Tailwind CSS + shadcn/ui                                        | Fast, responsive, accessible components       |
+| Auth + DB       | Supabase (Postgres, Auth, Row Level Security)                   | Auth and RLS built in, generous free tier     |
+| AI              | Groq API, local tool calling via the OpenAI-compatible endpoint | Fast inference, OpenAI-style function calling |
+| Validation      | Zod                                                             | Validate API input and model output           |
+| Hosting         | Vercel (web/API), Chrome Web Store (extension)                  | Simple deploys                                |
+| Testing         | Vitest (unit), Playwright (dashboard e2e), manual extension QA  | Covers the main layers                        |
+| Monitoring      | Sentry (no post content), basic uptime check                    | Catch errors safely                           |
 
 > Verify current package names, Groq model availability, and tool-calling support in official docs when you start each phase. Model names change often, so keep the model in an environment variable.
 
@@ -32,35 +33,43 @@ jobsafe/
     web/                  # Next.js dashboard + API
       app/
         (auth)/login/
-        dashboard/
+        dashboard/        # list, detail, new (paste form)
+        settings/         # export, delete, AI toggle
+        extension-auth/   # Supabase session hand-off to the extension
+        mfa/              # TOTP for admin accounts
+        admin/            # owner dashboard (users, reports, health)
         api/
           jobs/
           jobs/[id]/check/
+          extract/        # AI field extraction from a pasted post
           reports/
           export/
           account/
+          settings/ai-checks/
+          extension/config/
+          admin/
       lib/
         supabase/
+        admin/            # guard, metrics
         scam/
           rules.ts        # deterministic rules
           tools.ts        # tool implementations
           groq.ts         # tool-calling loop
+          extract.ts      # AI field extraction + validation
           schema.ts       # Zod output schema
+          validate.ts     # guardrails on model output
+          process-check.ts# cache, caps, background worker
           score.ts        # combine rules + model
         verification/links.ts
-    extension/
+    extension/            # MV3 side panel: no page access, no host permissions
       src/
         manifest.ts
-        background/       # service worker
-        content/          # per-site adapters
-          adapters/jobstreet.ts
-          adapters/indeed.ts
-          index.ts
-        popup/
-      public/
+        background/       # service worker (session, API, badge)
+        sidepanel/        # paste / screenshot / OCR / result UI
+        lib/              # message contracts, storage
   packages/
-    shared/               # shared types, schema, constants
-  docs/
+    shared/               # shared types, constants, pure helpers
+  DOCUMENTATION/
     PRD.md
     IMPLEMENTATION_PLAN.md
     ToS-review.md         # record of platform terms reviews
@@ -75,7 +84,7 @@ jobsafe/
 
 **Goal:** remove unknowns before writing product code.
 
-- [ ] Read and record ToS for JobStreet PH and Indeed PH (`docs/ToS-review.md`: date, link, conclusion, risk notes).
+- [ ] Read and record ToS for JobStreet PH and Indeed PH (`DOCUMENTATION/ToS-review.md`: date, link, conclusion, risk notes). No automated access: the app only stores user-supplied copies and links.
 - [ ] Find official verification sources: SEC company search URL, DMW licensed agency page, DOLE/DMW warning lists. Note whether any offer APIs or downloadable data.
 - [ ] Draft privacy policy and terms of use (plain language), have them reviewed.
 - [ ] Decide product name, check domain and Chrome Web Store name conflicts.
@@ -184,15 +193,18 @@ create policy "own reports" on reports for all using (auth.uid() = user_id) with
 ```
 
 > `warning_lists` is read by server code with a service role, not exposed to users directly. Aggregate report counts are also computed server-side only.
+>
+> **Source of truth:** the applied SQL lives in `apps/web/supabase/migrations/` (0001 to 0005). Later migrations add `application_events`, `profiles`, `admin_users`, `admin_audit_log`, AI usage columns, the latest-check summary on `jobs`, and helper functions (`touch_last_seen`, `my_ai_checks_enabled`, `set_ai_checks_enabled`).
 
 ### 4.2 Tasks
 
 - [ ] Next.js app with Tailwind + shadcn/ui; mobile-first layout.
 - [ ] Supabase auth (magic link first); protected routes.
-- [ ] Jobs list page: cards on mobile, table on desktop; filters and search.
-- [ ] Job detail page: snapshot, notes, status control.
-- [ ] "Add job manually / paste post" form (this becomes the paste feature).
-- [ ] Settings page: export CSV/JSON, delete all jobs, delete account.
+- [ ] Jobs list page: cards on mobile, table on desktop; risk badge; filters (status, risk, source) and search.
+- [ ] Job detail page: snapshot, notes, status control, status history.
+- [ ] "Add job manually / paste post" form (also pre-filled from the side panel when metadata was readable).
+- [ ] Past applications: paste a confirmation email; extract title, company and date where present.
+- [ ] Settings page: export CSV/JSON, delete all jobs, delete account, AI-check toggle.
 - [ ] API routes with Zod validation and auth checks (see Section 8 for endpoints).
 - [ ] RLS tests: confirm user A cannot read user B's rows.
 - [ ] Accessibility pass: keyboard nav, labels, contrast.
@@ -263,7 +275,7 @@ function snippet(text: string, index: number, radius = 60) {
 
 - [ ] Implement rules listed in PRD 5.2 with unit tests (positive and negative cases, English + Taglish).
 - [ ] Salary sanity check: small reference table (role family to typical range) kept in a JSON file with a source note; only flag when the gap is large.
-- [ ] Contact extraction helper (emails, phones, URLs, chat handles) used by capture and rules.
+- [ ] Contact extraction helper (emails, phones, URLs, chat handles) used by the paste flow and rules.
 - [ ] Score combiner (`score.ts`): convert hits into `low_signals | caution | high_risk` (for example: any high hit means high_risk; two or more medium hits means caution; otherwise low_signals).
 - [ ] Verification link generator (`verification/links.ts`) using confirmed official URLs from Phase 0.
 - [ ] Show rule results and links in job detail page and in a "check this post" paste flow.
@@ -273,9 +285,9 @@ function snippet(text: string, index: number, radius = 60) {
 
 ---
 
-## 6. Phase 3: Chrome Extension Capture (Week 7 to 8)
+## 6. Phase 3: Chrome Extension Side Panel (Week 7 to 8)
 
-**Goal:** one-click capture from JobStreet PH and Indeed PH.
+**Goal:** a side panel where the user supplies the post (paste, link, screenshots) and gets the check. The extension reads no page content and requests no access to job sites.
 
 ### 6.1 Manifest (permissions kept minimal)
 
@@ -284,62 +296,58 @@ function snippet(text: string, index: number, radius = 60) {
 {
   manifest_version: 3,
   name: "JobSafe Tracker",
-  version: "0.1.0",
-  permissions: ["storage", "activeTab"],
-  host_permissions: [
-    "https://*.jobstreet.com.ph/*",   // confirm exact domains
-    "https://ph.indeed.com/*"
-  ],
+  version: "0.2.0",
+  permissions: ["storage", "sidePanel"],   // no activeTab, no host permissions
   background: { service_worker: "background.js", type: "module" },
-  action: { default_popup: "popup.html" },
-  content_scripts: [
-    { matches: ["https://*.jobstreet.com.ph/*", "https://ph.indeed.com/*"], js: ["content.js"], run_at: "document_idle" }
-  ]
+  action: { default_title: "JobSafe Tracker" },
+  side_panel: { default_path: "sidepanel.html" },
+  externally_connectable: { matches: ["http://localhost:3000/*", "https://your-domain/*"] }, // session hand-off only
+  content_security_policy: {
+    extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; worker-src 'self';",
+  },
 }
 ```
 
-### 6.2 Adapter pattern
+- No `content_scripts`, no `host_permissions`: the extension cannot read job-site pages even if asked to.
+- `wasm-unsafe-eval` is only for the local Tesseract WASM; no remote code.
 
-```ts
-export interface JobAdapter {
-  matches(url: URL): boolean;
-  isJobPage(doc: Document): boolean;
-  extract(doc: Document): Partial<CapturedJob>; // return what was found; never throw on missing fields
-  findApplyButton(doc: Document): HTMLElement | null;
-}
-```
+### 6.2 Input handling
 
-- One file per site. Prefer stable attributes (data attributes, structured data such as JSON-LD `JobPosting`) over fragile class names.
-- Extraction is wrapped in try/catch; partial results are fine.
-- Adapter version string is reported with each capture so breakages can be traced.
+- **Paste text** is the primary input; the panel accepts pasted screenshots too.
+- **Screenshots:** Tesseract.js OCR runs on the device. The worker script, LSTM WASM core and English traineddata are bundled in the extension (no CDN). The image is discarded after recognition; only the text remains, shown for correction.
+- **OCR cleanup:** drop menu-only lines and the signed-in user's email before review (best effort; the user always edits).
+- **Link (optional):** parse the source (JobStreet / Indeed / other) and job id from the address, drop tracking parameters, store it as a private reference. The app never opens or fetches it.
+- **Limits:** max 5 screenshots, 5 MB each, 20,000 characters of text, shared `MAX_DESCRIPTION_LENGTH`.
 
-### 6.3 Capture flow
+### 6.3 Side-panel flow
 
-1. User opens a job page; content script detects it is a job page and shows a small "Check & Save" button.
-2. User clicks it (or clicks the site's Apply button and confirms "Track this job?").
-3. Content script extracts fields and sends them to the service worker.
-4. Service worker sends to `POST /api/jobs` with the user's auth token.
-5. Result (rules-based first, AI result later) shows in a small panel on the page, with a link to the dashboard.
-6. If extraction is incomplete, show an editable form before saving.
+1. The user clicks the toolbar icon; the side panel opens (no page detection).
+2. The user pastes the post, drops screenshots and clicks "Read screenshots", or both. OCR text is appended to the editable box.
+3. The optional link is parsed and shown (`JobStreet · job 123`); invalid links are ignored.
+4. On save the service worker calls `POST /api/extract` (if AI is configured) to fill title/company and `POST /api/jobs` with the Bearer token.
+5. The rules result shows immediately; the panel polls `GET /api/jobs/:id/check` until the AI explanation finishes. The toolbar badge reflects the risk level.
+6. Duplicate content for the same user returns the existing job instead of creating a copy.
+7. If AI or extract fails, the job still saves with the text the user provided; every field stays manually editable.
 
 ### 6.4 Auth in the extension
 
-- Popup has "Sign in" which opens the web app login in a tab; after login, the web app hands a session to the extension via an allowed messaging channel (`externally_connectable` for your domain), or use `chrome.identity.launchWebAuthFlow` with Supabase OAuth.
-- Store only the session token in `chrome.storage.local`; never store passwords.
-- Refresh tokens handled by the Supabase client.
+- The side panel's "Sign in" opens the web app in a tab; after login the web app hands the Supabase session to the extension through `externally_connectable` messaging.
+- Store only the session tokens in `chrome.storage.local`; never store passwords.
+- The worker refreshes the session near expiry with the public Supabase URL/anon key from `GET /api/extension/config`.
 
 ### 6.5 Tasks
 
 - [ ] Set up extension build (dev reload, TypeScript, shared types package).
-- [ ] JobStreet PH adapter + fixtures (saved HTML pages) + unit tests.
-- [ ] Indeed PH adapter + fixtures + unit tests.
-- [ ] On-page "Check & Save" button and result panel (Shadow DOM to avoid style conflicts).
-- [ ] Popup: sign-in state, last captured jobs, "paste post" shortcut.
-- [ ] Sanitize all extracted text before sending and before rendering.
-- [ ] Remote config flag per adapter (disable if a platform requests it or layout breaks).
-- [ ] Manual QA checklist on real pages across a few job types.
+- [ ] Side panel shell with paste box, link field and details form.
+- [ ] Screenshot input (file picker + paste), size/type/count checks, and OCR with bundled assets and progress.
+- [ ] OCR text cleanup and review-before-save.
+- [ ] Link parsing (`parseJobLink`) and private-reference storage.
+- [ ] Sign-in hand-off and session refresh.
+- [ ] Result panel with rules, AI explanation, and pending-check polling.
+- [ ] Consent notice before the first AI call (pasted content goes to the server and Groq; declining keeps rules-only).
+- [ ] Manual QA checklist with real screenshots (phone and desktop).
 
-**Exit criteria:** from a real job page you can capture a job, see rule-based warnings, and find it in the dashboard on your phone.
+**Exit criteria:** from the side panel you can paste or OCR a post, save it, see rule-based warnings, and find it in the dashboard on your phone.
 
 ---
 
@@ -351,12 +359,10 @@ export interface JobAdapter {
 
 ```ts
 // apps/web/lib/scam/groq.ts (skeleton)
-import Groq from "groq-sdk";
-import { z } from "zod";
 import { OutputSchema } from "./schema";
 import { toolImpls, toolDefs } from "./tools";
+import { completeChat } from "./groq-client"; // fetch wrapper for the OpenAI-compatible endpoint
 
-const client = new Groq({ apiKey: process.env.GROQ_API_KEY });
 const MODEL = process.env.GROQ_MODEL!; // choose in Phase 0, keep configurable
 const MAX_TOOL_ROUNDS = 3;
 
@@ -367,7 +373,7 @@ export async function explainPost(post: Post, ruleHits: RuleHit[]) {
   ];
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const res = await client.chat.completions.create({
+    const res = await completeChat({
       model: MODEL,
       messages,
       tools: toolDefs,
@@ -515,11 +521,14 @@ After parsing:
 - `check_warning_lists`: query `warning_lists` with normalized name matching (exact + simple fuzzy); return matches with `source_url`.
 - `check_user_reports`: aggregate counts only; never return other users' identities or text.
 - Every tool has input validation, a timeout, and returns small JSON.
+- Google's Safe Browsing API is non-commercial only; if the app ever earns revenue, switch to Web Risk and follow the provider's attribution/wording rules (PRD 5.2).
 
 ### 7.5 Tasks
 
 - [ ] Implement tools with unit tests and mocked network.
 - [ ] Implement tool-calling loop and output validation.
+- [ ] Implement AI field extraction for pasted posts (`/api/extract`), keeping only values found in the input.
+- [ ] Plain-language consent before the first AI call (decline -> manual entry + rules only).
 - [ ] Prompt-injection tests (see Section 9).
 - [ ] Caching by `content_hash` (skip AI if an identical post was checked recently).
 - [ ] Per-user daily limits and request size limits.
@@ -537,8 +546,8 @@ After parsing:
 **Flow**
 
 ```
-Extension / Dashboard
-   | POST /api/jobs  (capture or paste)
+Extension side panel / Dashboard
+   | POST /api/jobs  (user-supplied paste or OCR text)
    v
 API: save job -> run rules (fast) -> insert scam_checks row (status='pending', rules result)
    |             -> enqueue job {check_id}
@@ -570,19 +579,10 @@ extension service worker polls pending checks and updates badge / notification.
 
 **Extension side (Manifest V3)**
 
-- The service worker can be shut down by Chrome at any time, so it must not hold the check in memory. Keep a list of pending `check_id`s in `chrome.storage.local`.
-- Use `chrome.alarms` (minimum period applies) or a fresh poll when the popup/dashboard opens; do not rely on long-lived timers.
-- Add permissions only if needed: `alarms` for polling, `notifications` (can be requested as optional permission when the user enables alerts).
-- On a changed risk level: `chrome.action.setBadgeText` / `setBadgeBackgroundColor`, and a notification if enabled.
-- The on-page panel shows "Checking..." with the rules result, then replaces it with the full report when ready.
-
-**Auto-check mode (opt-in)**
-
-- Setting stored in `chrome.storage.sync` (default off). On enabling, show a consent screen: what is read (only the job page you open), what is sent, and to whom.
-- Content script runs the local rules first. It sends the page to the server only if server checks are enabled.
-- Triggers only on supported job _detail_ page URLs; never on listing/search pages, never on a timer.
-- Debounce and de-duplicate by `content_hash` so reopening the same job does not repeat the work.
-- Add an "Auto-checked jobs" view so the user can review and delete everything it processed.
+- The service worker can be shut down by Chrome at any time, so it must not hold the check in memory. The side panel keeps the pending check id for the session and polls it while open.
+- No `chrome.alarms` or `notifications` in v1: polling stops when the panel closes; the result is waiting in the dashboard.
+- On a changed risk level: `chrome.action.setBadgeText` / `setBadgeBackgroundColor`.
+- The side panel shows "Checking..." with the rules result, then replaces it with the full report when ready.
 
 **Tasks**
 
@@ -590,31 +590,36 @@ extension service worker polls pending checks and updates badge / notification.
 - [ ] Add status columns (see schema) and migrate.
 - [ ] Change `POST /api/jobs` and `POST /api/jobs/:id/check` to enqueue and return immediately.
 - [ ] Implement the worker with retries, timeouts, idempotency, and failure fallback.
-- [ ] Dashboard: live status ("Checking...", "Done", "Failed - re-run") using Realtime or polling.
-- [ ] Extension: pending-check tracking in storage, badge updates, optional notifications.
-- [ ] Auto-check setting, consent screen, and the "Auto-checked jobs" review/clear view.
-- [ ] Tests: worker retry and idempotency, queue backlog behavior, extension restart while a check is pending, double-open of the same job.
+- [ ] Dashboard: live status ("Checking...", "Done", "Failed - re-run") using polling.
+- [ ] Extension: side-panel pending check display and badge updates.
+- [ ] Tests: worker retry and idempotency, queue backlog behavior, double-save of the same job.
 
-**Exit criteria:** capturing a job returns instantly with a rules result; the AI/tool report appears on its own within about 15 seconds, still arrives if the tab is closed, and failures degrade to the rules-only result.
+**Exit criteria:** saving a post returns instantly with a rules result; the AI/tool report appears on its own within about 15 seconds, still arrives if the tab is closed, and failures degrade to the rules-only result.
 
 ---
 
 ## 8. API Endpoints
 
-| Method | Path                    | Purpose                                                                 |
-| ------ | ----------------------- | ----------------------------------------------------------------------- |
-| POST   | `/api/jobs`             | Create job from capture or paste; runs rules; returns job + rule result |
-| GET    | `/api/jobs`             | List current user's jobs (filters, search, pagination)                  |
-| GET    | `/api/jobs/:id`         | Job detail with latest check                                            |
-| PATCH  | `/api/jobs/:id`         | Edit fields, notes, status                                              |
-| DELETE | `/api/jobs/:id`         | Delete job                                                              |
-| POST   | `/api/jobs/:id/check`   | Enqueue a (re-)check; returns immediately with `status: pending`        |
-| GET    | `/api/jobs/:id/check`   | Current check status and result (used for polling)                      |
-| POST   | `/api/reports`          | Submit scam report or false-alarm feedback                              |
-| GET    | `/api/export?format=csv | json`                                                                   | Export user's data |
-| DELETE | `/api/account`          | Delete all user data and account                                        |
+| Method | Path                            | Purpose                                                                                        |
+| ------ | ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| POST   | `/api/jobs`                     | Create from user-supplied paste/OCR; runs rules; queues AI; duplicates return the existing job |
+| GET    | `/api/jobs`                     | List current user's jobs (filters incl. risk, search, pagination)                              |
+| GET    | `/api/jobs/:id`                 | Job detail with latest check                                                                   |
+| PATCH  | `/api/jobs/:id`                 | Edit fields, notes, status (writes a status-history event)                                     |
+| DELETE | `/api/jobs/:id`                 | Delete job                                                                                     |
+| POST   | `/api/jobs/:id/check`           | Enqueue a (re-)check; returns immediately                                                      |
+| GET    | `/api/jobs/:id/check`           | Current check status and result (used for polling)                                             |
+| POST   | `/api/extract`                  | AI field extraction from a pasted post (every value validated against input)                   |
+| POST   | `/api/reports`                  | Scam report, false-alarm, or helpful feedback                                                  |
+| POST   | `/api/settings/ai-checks`       | Per-user AI explanation toggle                                                                 |
+| GET    | `/api/extension/config`         | Public Supabase config + approved capture sites (empty in v0.2)                                |
+| GET    | `/api/export?format=csv\|json`  | Export user's data                                                                             |
+| DELETE | `/api/account`                  | Delete all user data and account                                                               |
+| POST   | `/api/admin/users/:id/suspend`  | Admin: suspend/unsuspend (audited)                                                             |
+| DELETE | `/api/admin/users/:id`          | Admin: delete an account (audited)                                                             |
+| POST   | `/api/admin/reports/:id/review` | Admin: mark a report reviewed (audited)                                                        |
 
-All routes: require auth, validate with Zod, enforce size limits (e.g. description under 20,000 characters), and rate limit per user.
+All routes: require auth (cookie session, or Bearer token for the extension), validate with Zod, enforce size limits (e.g. description under 20,000 characters), and rate limit per user.
 
 ---
 
@@ -645,9 +650,10 @@ All routes: require auth, validate with Zod, enforce size limits (e.g. descripti
 
 ### 9.4 Other tests
 
-- Adapter fixtures for each site (saved HTML) and regression tests when layouts change.
+- OCR text cleanup and image size/type/count checks; a real-screenshot accuracy pass is manual (PRD open question 3).
+- AI extraction validation: only values found in the input survive.
 - E2E (Playwright): sign in, add job, run check, change status, export, delete.
-- Manual extension test checklist before each release.
+- Manual extension test checklist with real screenshots before each release.
 
 ---
 
@@ -672,13 +678,13 @@ All routes: require auth, validate with Zod, enforce size limits (e.g. descripti
 ### 10.3 Chrome Web Store launch
 
 - [ ] Privacy policy URL, support email, accurate data disclosure form.
-- [ ] Permission justifications: `storage` (session and settings), `activeTab` (read page on user action), host permissions limited to supported sites.
+- [ ] Permission justifications: `storage` (session and settings), `sidePanel` (the extension UI). No host permissions and no page access are requested.
 - [ ] Screenshots, short description, clear statement that the tool gives warning signs, not guarantees.
-- [ ] Staged rollout; monitor errors and adapter health.
+- [ ] Staged rollout; monitor errors and OCR/extraction health.
 
 ### 10.4 Operations
 
-- [ ] Remote kill switch per adapter.
+- [ ] Remote kill switch for any future permitted-site capture (the side panel needs none).
 - [ ] Process to handle takedown or complaint emails (platforms, businesses).
 - [ ] Monthly review of rules, salary table, and verification links.
 - [ ] Monitor Groq model deprecations and cost.
@@ -712,19 +718,19 @@ alter table auth.users add column if not exists last_seen_at timestamptz; -- or 
 
 **Routes (server-only, behind admin check)**
 
-| Method | Path                       | Purpose                                                        |
-| ------ | -------------------------- | -------------------------------------------------------------- |
-| GET    | `/admin`                   | Overview with aggregate metrics                                |
-| GET    | `/admin/users`             | User list (id, email, signup, last active, counts, status)     |
-| POST   | `/admin/users/:id/suspend` | Suspend/unsuspend (writes audit log)                           |
-| DELETE | `/admin/users/:id`         | Delete account on request (writes audit log)                   |
-| GET    | `/admin/health`            | Check failures, adapter capture rates, queue backlog, AI spend |
+| Method | Path                       | Purpose                                                               |
+| ------ | -------------------------- | --------------------------------------------------------------------- |
+| GET    | `/admin`                   | Overview with aggregate metrics                                       |
+| GET    | `/admin/users`             | User list (id, email, signup, last active, counts, status)            |
+| POST   | `/admin/users/:id/suspend` | Suspend/unsuspend (writes audit log)                                  |
+| DELETE | `/admin/users/:id`         | Delete account on request (writes audit log)                          |
+| GET    | `/admin/health`            | Check failures, saves by source, OCR success, queue backlog, AI spend |
 
 **Tasks**
 
 - [ ] Create `admin_users`, `admin_audit_log`, and `profiles` (with `last_seen_at`, `status`); seed your own account as admin.
 - [ ] Admin guard in server code on every `/admin` route and API call (check membership in `admin_users`; return 404 otherwise).
-- [ ] Metric queries/views: signups, DAU/WAU/MAU, jobs per day by source, checks by status, risk distribution, AI calls and tokens, capture success per adapter.
+- [ ] Metric queries/views: signups, DAU/WAU/MAU, jobs per day by source, checks by status, risk distribution, AI calls and tokens, saves by input method.
 - [ ] Record token usage and duration on each AI check (add columns or a `usage_events` table) to estimate cost.
 - [ ] Update `last_seen_at` at most once per day per user to avoid noisy writes.
 - [ ] User list with pagination and search by email; no job content shown.
@@ -753,11 +759,12 @@ AI_DAILY_LIMIT_PER_USER=20
 
 ## 12. Definition of Done (v1)
 
-- [ ] Capture works on JobStreet PH and Indeed PH with manual fallback and paste flow.
-- [ ] Every captured job shows a rules-based result; AI explanation works with tool calling and validation.
+- [ ] The user can paste a post (dashboard or side panel) or OCR screenshots; the extension reads no job-site page content and requests no host permissions.
+- [ ] Every saved job shows a rules-based result; AI explanation works with tool calling and validation; AI extraction only keeps values present in the input.
 - [ ] Dashboard is responsive on phone, tablet, and desktop, and passes basic accessibility checks.
 - [ ] Verification links present for every job with a company name.
 - [ ] Users can report, give feedback, export, and delete all data.
+- [ ] Plain-language AI consent exists; declining still gives manual entry and rules.
 - [ ] Evaluation thresholds met: recall at least 85%, false alarms below 10%, banned-claim rate 0, invalid-evidence rate 0 after validation.
 - [ ] Security tests pass; RLS verified; secrets only on the server.
 - [ ] Privacy policy, terms, and ToS review documents completed.
@@ -767,8 +774,10 @@ AI_DAILY_LIMIT_PER_USER=20
 
 ## 13. Later (not in v1)
 
-- More sites and Facebook post capture via mobile share target.
+- Resume and CV suggestions (PRD 5.7).
+- One-click capture for specifically permitted sites (written approval, remote switch).
+- Mobile share target and Facebook post capture.
 - Aggregated community reports with moderation tools.
 - Filipino-language UI and explanations.
-- Resume matching and tailoring, interview prep, follow-up reminders.
+- Interview prep and follow-up reminders.
 - Optional job alerts based on user-chosen sources (only through official feeds or APIs).
