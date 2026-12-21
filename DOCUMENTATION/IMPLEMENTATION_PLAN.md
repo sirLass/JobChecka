@@ -579,9 +579,9 @@ extension service worker polls pending checks and updates badge / notification.
 
 **Extension side (Manifest V3)**
 
-- The service worker can be shut down by Chrome at any time, so it must not hold the check in memory. The side panel keeps the pending check id for the session and polls it while open.
-- No `chrome.alarms` or `notifications` in v1: polling stops when the panel closes; the result is waiting in the dashboard.
-- On a changed risk level: `chrome.action.setBadgeText` / `setBadgeBackgroundColor`.
+- The service worker can be shut down by Chrome at any time, so it must not hold the check in memory: pending check ids live in `chrome.storage.local`.
+- A one-minute `chrome.alarms` poll finishes checks saved by the side panel even after it closes, and stops when the queue is empty.
+- On a changed risk level: `chrome.action.setBadgeText` / `setBadgeBackgroundColor`, plus a generic notification if the user enabled alerts (`notifications` is an optional permission requested from Settings, never at install).
 - The side panel shows "Checking..." with the rules result, then replaces it with the full report when ready.
 
 **Tasks**

@@ -14,6 +14,7 @@ import {
   type ExtractedFields,
   type SidePanelState,
 } from "../lib/messages.ts";
+import { getNotificationsEnabled, setNotificationsEnabled } from "../lib/storage.ts";
 import { recognizeImages, validateImages } from "./ocr.ts";
 import { cleanOcrText } from "./ocr-text.ts";
 
@@ -59,6 +60,7 @@ const ui = {
   apiBase: byId<HTMLInputElement>("api-base"),
   saveServer: byId<HTMLButtonElement>("save-server"),
   settingsStatus: byId<HTMLParagraphElement>("settings-status"),
+  notifyRisk: byId<HTMLInputElement>("notify-risk"),
 };
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -126,6 +128,7 @@ async function refresh(): Promise<void> {
   ui.signIn.hidden = state.signedIn;
   ui.signOut.hidden = !state.signedIn;
   if (document.activeElement !== ui.apiBase) ui.apiBase.value = state.apiBaseUrl;
+  ui.notifyRisk.checked = await getNotificationsEnabled();
   renderRecent(state);
 }
 
@@ -453,6 +456,23 @@ ui.saveServer.addEventListener("click", async () => {
   });
   ui.settingsStatus.textContent = response.ok ? "Saved." : response.error;
   await refresh();
+});
+
+// Optional notifications: the permission is requested only from this click.
+ui.notifyRisk.addEventListener("change", async () => {
+  if (ui.notifyRisk.checked) {
+    const granted = await chrome.permissions.request({ permissions: ["notifications"] });
+    if (!granted) {
+      ui.notifyRisk.checked = false;
+      ui.settingsStatus.textContent = "Notification permission was not granted.";
+      return;
+    }
+    await setNotificationsEnabled(true);
+    ui.settingsStatus.textContent = "Risk-upgrade notifications are on.";
+  } else {
+    await setNotificationsEnabled(false);
+    ui.settingsStatus.textContent = "Risk-upgrade notifications are off.";
+  }
 });
 
 void refresh();

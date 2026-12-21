@@ -296,3 +296,12 @@ input[type="url"] {
 .settings[open] summary {
   margin-bottom: 8px;
 }
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}

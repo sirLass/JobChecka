@@ -29,8 +29,11 @@ dead or non-compliant code.
   this silently returns empty fields and manual entry continues.
 - **Save + result**: `POST /api/jobs` via the background worker; the panel shows
   the rules verdict immediately and polls the check until the AI explanation is
-  done. Badge reflects the risk level. Duplicate posts (same user + content
-  hash) return the existing job instead of creating a copy.
+  done. A one-minute background alarm finishes the check even after the panel
+  closes, updates the toolbar badge, and (if enabled) shows a generic
+  risk-upgrade notification. `notifications` is an optional permission,
+  requested only from the Settings checkbox. Duplicate posts (same user +
+  content hash) return the existing job instead of creating a copy.
 - **Session handoff**: the web app's `/extension-auth` page passes the Supabase
   session through `externally_connectable`; the worker refreshes it near expiry
   using the public Supabase config from `GET /api/extension/config`.

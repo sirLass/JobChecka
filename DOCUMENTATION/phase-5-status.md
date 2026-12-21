@@ -108,9 +108,9 @@ Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
 
 ## Known follow-ups (documented, not done)
 
-- Playwright E2E: the package download timed out on this network; the plan's
-  E2E suite still needs to be added and run against a seeded test database.
-- Optional browser notification when a background check raises the risk level.
+- Playwright E2E: the browser download is slow on this network; the smoke
+  suite is written (`apps/web/e2e`) and authenticated flows still need a
+  seeded test database.
 - One-click capture for specifically permitted sites only (PRD 5.1 "later";
   requires written approval and the remote switch).
 - AI mode for `eval/run-eval.ts` (manual runs once a Groq key exists).

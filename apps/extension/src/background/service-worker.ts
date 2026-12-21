@@ -32,7 +32,8 @@ import {
   type SessionInfo,
   type SidePanelState,
 } from "../lib/messages.ts";
-import { getLocal, setLocal } from "../lib/storage.ts";
+import { getLocal, getNotificationsEnabled, setLocal, type PendingCheck } from "../lib/storage.ts";
+import { isRiskUpgrade } from "../lib/risk.ts";
 
 // ---------------------------------------------------------------------------
 // Session handling
@@ -140,6 +141,10 @@ async function saveJob(payload: CapturePayload): Promise<CaptureResult> {
     capturedAt: new Date().toISOString(),
   });
   await reflectBadge(check?.risk_level);
+  // Keep polling even if the side panel closes: badge + optional notification.
+  if (check?.status === "pending" || check?.status === "running") {
+    await trackPendingCheck(jobId, check.risk_level ?? "low_signals");
+  }
   const baseUrl = await getLocal("apiBaseUrl");
   return {
     jobId,
@@ -197,6 +202,80 @@ async function getRemoteConfig(force: boolean): Promise<RemoteConfig> {
 // ---------------------------------------------------------------------------
 // Badge + side panel
 // ---------------------------------------------------------------------------
+
+const POLL_ALARM = "jobsafe-poll-checks";
+/** Stop tracking a check after this long (it is visible in the dashboard anyway). */
+const PENDING_MAX_AGE_MS = 30 * 60 * 1000;
+const PENDING_MAX = 5;
+
+async function trackPendingCheck(jobId: string, riskAtSave: string): Promise<void> {
+  const pending = await getLocal("pendingChecks");
+  const next: PendingCheck[] = [
+    ...pending.filter((item) => item.jobId !== jobId),
+    { jobId, riskAtSave, createdAt: Date.now() },
+  ].slice(-PENDING_MAX);
+  await setLocal("pendingChecks", next);
+  await chrome.alarms.create(POLL_ALARM, { periodInMinutes: 1 });
+}
+
+async function updateRecentRisk(jobId: string, riskLevel?: string, status?: string): Promise<void> {
+  const recent = await getLocal("recentCaptures");
+  await setLocal(
+    "recentCaptures",
+    recent.map((item) =>
+      item.jobId === jobId
+        ? {
+            ...item,
+            riskLevel: riskLevel ?? item.riskLevel,
+            status: status ?? item.status,
+          }
+        : item,
+    ),
+  );
+}
+
+/** Generic wording only: no company, post text, or links in the notification. */
+async function showRiskNotification(jobId: string, riskLevel?: string): Promise<void> {
+  if (!(await getNotificationsEnabled())) return;
+  const granted = await chrome.permissions.contains({ permissions: ["notifications"] });
+  if (!granted) return;
+  await chrome.notifications.create(`risk-${jobId}-${Date.now()}`, {
+    type: "basic",
+    iconUrl: chrome.runtime.getURL("icons/icon-128.png"),
+    title: "JobSafe Tracker",
+    message:
+      riskLevel === "high_risk"
+        ? "A check found strong warning signs. Open your dashboard for details."
+        : "A check found more warning signs. Open your dashboard for details.",
+    priority: 1,
+  });
+}
+
+async function pollPendingChecks(): Promise<void> {
+  const pending = await getLocal("pendingChecks");
+  const now = Date.now();
+  const keep: PendingCheck[] = [];
+
+  for (const item of pending.slice(-PENDING_MAX)) {
+    if (now - item.createdAt > PENDING_MAX_AGE_MS) continue;
+    try {
+      const check = await pollCheck(item.jobId);
+      if (!check || check.status === "pending" || check.status === "running") {
+        keep.push(item);
+        continue;
+      }
+      await updateRecentRisk(item.jobId, check.risk_level, check.status);
+      if (isRiskUpgrade(item.riskAtSave, check.risk_level)) {
+        await showRiskNotification(item.jobId, check.risk_level);
+      }
+    } catch {
+      keep.push(item); // transient API failure: retry on the next alarm
+    }
+  }
+
+  await setLocal("pendingChecks", keep);
+  if (keep.length === 0) await chrome.alarms.clear(POLL_ALARM);
+}
 
 async function reflectBadge(riskLevel?: string): Promise<void> {
   const style =
@@ -304,4 +383,13 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onStartup.addListener(() => {
   void openSidePanelOnActionClick();
   void getRemoteConfig(true);
+  void getLocal("pendingChecks").then((pending) => {
+    if (pending.length > 0) void chrome.alarms.create(POLL_ALARM, { periodInMinutes: 1 });
+  });
+});
+
+// Background poll for finished checks while the side panel is closed:
+// updates the badge and (if enabled) shows a generic risk-upgrade notification.
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === POLL_ALARM) void pollPendingChecks();
 });

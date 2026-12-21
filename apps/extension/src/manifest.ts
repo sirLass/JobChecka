@@ -24,7 +24,9 @@ export const manifest = {
   description:
     "Check a job post for warning signs and save it to your private JobSafe Tracker dashboard.",
   minimum_chrome_version: "116",
-  permissions: ["storage", "sidePanel"],
+  permissions: ["storage", "sidePanel", "alarms"],
+  // Requested at runtime only when the user enables risk-upgrade alerts.
+  optional_permissions: ["notifications"],
   background: { service_worker: "background.js", type: "module" as const },
   action: {
     default_title: "JobSafe Tracker",
