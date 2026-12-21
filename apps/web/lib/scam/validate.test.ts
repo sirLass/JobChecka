@@ -65,6 +65,14 @@ describe("parseModelOutput", () => {
     expect(parsed.ok).toBe(false);
     expect(parsed.errors.length).toBeGreaterThan(0);
   });
+
+  it("coerces a single string into a list field", () => {
+    const parsed = parseModelOutput(
+      JSON.stringify(output({ what_to_do: "Check the SEC website." as unknown as string[] })),
+    );
+    expect(parsed.ok).toBe(true);
+    expect(parsed.output?.what_to_do).toEqual(["Check the SEC website."]);
+  });
 });
 
 describe("bannedClaimsIn", () => {

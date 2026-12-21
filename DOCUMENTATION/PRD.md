@@ -107,9 +107,22 @@ A free Chrome extension (side panel) and a responsive web dashboard that:
 1. Accept the paste or image. OCR runs on the device (Tesseract.js); the image is discarded afterwards.
 2. Remove menus, other listings and account details (such as the user's name and email) on the device where possible.
 3. Code extracts emails, phone numbers, links, chat handles and salary figures.
-4. AI extracts title, company, location, work type, salary and description. Each value must appear in the input, otherwise it is left blank.
+4. AI extracts title, company, location, work type, salary, description, posted date and expiration date. Each value must appear in the input, otherwise it is left blank.
 5. If only a link is in the text, ask for the post. If several posts are detected, ask which one to check.
 6. Save the job and start the check. Show the extracted title and company so the user can correct them afterwards.
+
+**Saved fields**
+
+| Field           | If the post doesn't show it |
+| --------------- | --------------------------- |
+| Job title       | User adds it                |
+| Job description | User pastes it              |
+| Salary          | "Not stated"                |
+| Company name    | "Not stated"                |
+| Posted date     | Blank; user can add it      |
+| Expiration date | Blank; user can add it      |
+
+A relative date such as "5d ago" is converted using the date of the paste and marked approximate (ask the user when a screenshot may be old). Never guess an expiration date. Show "Expired" only when a known expiration date has passed. All fields are editable.
 
 **Rules**
 

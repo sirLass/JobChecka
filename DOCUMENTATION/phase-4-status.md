@@ -53,15 +53,22 @@
 
 ## What cannot be verified here
 
-- Real Groq calls and model choice: needs `GROQ_API_KEY` + `GROQ_MODEL`
-  (Phase 0 benchmark still pending). Without them the product runs rules-only.
 - Safe Browsing lookups: need `SAFE_BROWSING_API_KEY`.
 - Warning-list matching against real data: `warning_lists` is empty until
   official lists are loaded (no import tool yet; the DMW/SEC sources offer no
   documented API, so any loader must respect their terms).
 - Background `after()` execution on a real serverless deployment and the
-  Supabase migrations themselves: no Supabase project is configured in this
-  environment; the SQL follows the 0001 conventions.
+  Supabase migrations themselves: no Supabase project schema is configured in
+  this environment; the SQL follows the 0001 conventions.
+
+## Verified with a real Groq key (2026-12-21)
+
+`GROQ_MODEL=openai/gpt-oss-120b`. A live smoke run over a scam-style post
+confirmed: AI field extraction (all values present in the post), rule hits,
+the tool-calling explanation, schema-valid JSON, **zero banned claims**, and
+5 evidence-supported red flags after validation. gpt-oss models sometimes emit
+malformed tool calls; the loop now falls through to a forced no-tools JSON
+answer and the worker retries the check, so failures degrade to rules-only.
 
 ## Still open (user)
 

@@ -34,7 +34,7 @@ Statuses: [x] done · [~] drafted here, user action remains · [ ] pending · [n
 | 2 | Identify official verification sources (SEC, DMW, DOLE) | x | [`verification-sources.md`](verification-sources.md) — SEC (checkwithsec / CRS), DMW licensed agencies + advisories, DOLE news warnings. None offer documented public APIs; tools will deep-link for the user, not scrape. |
 | 3 | Draft privacy policy and terms of use | ~ | Drafts: [`privacy-policy-draft.md`](privacy-policy-draft.md), [`terms-of-use-draft.md`](terms-of-use-draft.md). **Remaining:** legal review (PH Data Privacy Act), NPC registration, real contact mailbox before any public listing. |
 | 4 | Decide product name; check domain + Chrome Web Store conflicts | ~ | Name decided: **JobSafe Tracker** (above). **Remaining:** check exact store-name availability and domain at Phase 3 submission time. |
-| 5 | Groq account; test tool-calling with 2–3 models; pick one | ~ | Zero-dependency benchmark script exists: `pnpm test:groq` (`tools/groq-model-test.mjs`). **Remaining (user):** create Groq account, set `GROQ_API_KEY` in `.env`, run the benchmark, record the winning model, keep it configurable via `GROQ_MODEL`. |
+| 5 | Groq account; test tool-calling with 2–3 models; pick one | x | Benchmark run 2026-12-21 (`pnpm test:groq`, report in gitignored `eval/groq-results/`). **Chosen model: `openai/gpt-oss-120b`** (best of the current self-serve models: fastest, no injection success; it is still flaky at strict tool-then-JSON, so the loop forces a final no-tools answer and retries). Set via `GROQ_MODEL` in `.env`. |
 | 6 | Supabase dev + prod projects, email auth | ~ | Runbook ready: [`supabase-setup.md`](supabase-setup.md) (15-min task, free tier, ap-southeast-1). **Remaining (user):** create `jobsafe-dev` and `jobsafe-prod`, enable email/magic-link auth, fill `.env`. |
 | 7 | Repo, linting, formatting, CI, secrets handling | x | pnpm workspace, ESLint + Prettier, typecheck, Vitest, gitleaks in `.github/` CI; secrets only in gitignored `.env` modeled by `.env.example`. |
 | 8 | Threat model | x | [`threat-model.md`](threat-model.md) — assets, adversaries, T1–T8 with mitigations; revisit per phase. |
@@ -46,7 +46,7 @@ Statuses: [x] done · [~] drafted here, user action remains · [ ] pending · [n
   Indeed Sections A–B directly, Section D restrictions clause located and quoted); only
   the user sign-off remains.
 - [x] Sources identified.
-- [~] Model chosen → procedure ready, run pending API key.
+- [x] Model chosen → `openai/gpt-oss-120b` (benchmark 2026-12-21; see item 5).
 - [x] Repo and CI running (this repo).
 - [~] Privacy/ToS drafts exist; legal review pending.
 - [ ] 100-post eval dataset collected.

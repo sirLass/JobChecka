@@ -6,7 +6,16 @@ import type { CheckResult } from "@jobsafe/shared";
  * trusted: everything is parsed and then re-validated in code (validate.ts).
  */
 
-const shortText = z.string().trim().min(1).max(400);
+const shortText = z.string().trim().min(1).max(600);
+const listText = z.string().trim().min(1).max(1000);
+
+/** Advice lists: models sometimes return one string instead of an array. */
+const stringList = (max = 10) =>
+  z.preprocess((value) => {
+    if (typeof value === "string") return value.trim() ? [value] : [];
+    if (value === null || value === undefined) return [];
+    return value;
+  }, z.array(listText).max(max));
 
 export const RedFlagSchema = z.object({
   issue: shortText,
@@ -19,9 +28,9 @@ export const OutputSchema = z.object({
   risk_level: z.enum(["low_signals", "caution", "high_risk"]),
   confidence: z.enum(["low", "medium", "high"]),
   red_flags: z.array(RedFlagSchema).max(10),
-  missing_info: z.array(shortText).max(10),
-  positive_signs: z.array(shortText).max(10),
-  what_to_do: z.array(shortText).max(10),
+  missing_info: stringList(),
+  positive_signs: stringList(),
+  what_to_do: stringList(),
   limits: z.string().max(400),
 });
 

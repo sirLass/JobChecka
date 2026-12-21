@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "@jobsafe/shared";
-import { buildUserMessage, explainPost, type ChatClient, type ChatMessage } from "./groq.ts";
+import {
+  buildUserMessage,
+  explainPost,
+  type ChatClient,
+  type ChatMessage,
+  type ChatOptions,
+} from "./groq.ts";
 import type { ToolImpls } from "./tools.ts";
 
 const POST: Post = {
@@ -18,13 +24,18 @@ const RULES = [
   },
 ];
 
-function scriptedClient(responses: ChatMessage[]): ChatClient & { calls: ChatMessage[][] } {
+function scriptedClient(
+  responses: ChatMessage[],
+): ChatClient & { calls: ChatMessage[][]; options: (ChatOptions | undefined)[] } {
   const calls: ChatMessage[][] = [];
+  const options: (ChatOptions | undefined)[] = [];
   return {
     model: "test-model",
     calls,
-    async complete(messages) {
+    options,
+    async complete(messages, _tools, opts) {
       calls.push(messages.map((message) => ({ ...message })));
+      options.push(opts);
       const next = responses.shift();
       if (!next) throw new Error("no scripted response left");
       return { message: next };
@@ -120,10 +131,29 @@ describe("explainPost tool loop", () => {
     ]);
   });
 
-  it("stops after max rounds when the model never answers", async () => {
+  it("forces a final answer without tools after the round cap", async () => {
     const client = scriptedClient([
       toolCall("1", "check_email_domain", "{}"),
       toolCall("2", "check_email_domain", "{}"),
+      { role: "assistant", content: '{"risk_level":"caution"}' },
+    ]);
+    const outcome = await explainPost({
+      post: POST,
+      ruleHits: RULES,
+      client,
+      toolImpls: impls,
+      maxRounds: 2,
+    });
+    expect(outcome.content).toBe('{"risk_level":"caution"}');
+    expect(client.calls).toHaveLength(3);
+    expect(client.options[2]?.toolChoice).toBe("none");
+  });
+
+  it("returns null when the forced answer is still a tool call", async () => {
+    const client = scriptedClient([
+      toolCall("1", "check_email_domain", "{}"),
+      toolCall("2", "check_email_domain", "{}"),
+      toolCall("3", "check_email_domain", "{}"),
     ]);
     const outcome = await explainPost({
       post: POST,
@@ -133,7 +163,6 @@ describe("explainPost tool loop", () => {
       maxRounds: 2,
     });
     expect(outcome.content).toBeNull();
-    expect(client.calls).toHaveLength(2);
   });
 
   it("sends a correction message after a failed validation attempt", async () => {
