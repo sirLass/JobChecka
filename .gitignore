@@ -14,6 +14,9 @@ coverage/
 test-results/
 playwright-report/
 
+# Generated OCR assets (copied from node_modules by apps/web/scripts/copy-ocr-assets.mjs)
+apps/web/public/tesseract/
+
 # Local env files - NEVER commit real secrets
 .env
 .env.*

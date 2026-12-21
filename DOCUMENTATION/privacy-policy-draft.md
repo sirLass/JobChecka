@@ -88,3 +88,11 @@ e.g. privacy@yourdomain, BEFORE any public listing).
 If we ever change anything above (notably: any new data recipient), we will show a
 pop-up notice in the dashboard BEFORE it takes effect. Old versions are archived on
 request.
+
+## Guest mode (no account)
+
+If you use the check without signing in: the post text you paste is sent to our server
+to run the check, and to Groq only if you tick the AI consent box. We do not store it.
+Up to five results can be saved in this browser's local storage - they are deleted when
+you clear browser data or discard them, and they are only moved into an account if you
+explicitly import them after signing in. Guests get no sync, export, or scam reports.

@@ -36,7 +36,11 @@ export async function POST(request: NextRequest) {
     const fields =
       body.kind === "application_email"
         ? await extractApplicationFields(body.description, client)
-        : await extractJobFields(body.description, client);
+        : await extractJobFields(
+            body.description,
+            client,
+            body.pasted_at ? new Date(`${body.pasted_at}T00:00:00Z`) : new Date(),
+          );
     return json({ fields, ai: true });
   } catch (error) {
     return handleApiError(error);

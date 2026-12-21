@@ -20,6 +20,9 @@ interface ExportJob {
   contact_text: string | null;
   content_hash: string;
   captured_at: string;
+  posted_at: string | null;
+  expires_at: string | null;
+  posted_at_approximate: boolean;
   applications: { status: string; notes: string | null; applied_at: string | null }[] | null;
   application_events: { status: string; created_at: string }[] | null;
 }
@@ -34,6 +37,9 @@ const CSV_HEADERS = [
   "location",
   "work_type",
   "salary_text",
+  "posted_at",
+  "expires_at",
+  "posted_at_approximate",
   "status",
   "applied_at",
   "notes",
@@ -94,6 +100,9 @@ export async function GET(request: NextRequest) {
             job.location,
             job.work_type,
             job.salary_text,
+            job.posted_at,
+            job.expires_at,
+            job.posted_at_approximate,
             app?.status ?? "saved",
             app?.applied_at,
             app?.notes,

@@ -16,6 +16,8 @@ interface EditableJob {
   salary_text: string | null;
   source_url: string | null;
   contact_text: string | null;
+  posted_at: string | null;
+  expires_at: string | null;
 }
 
 const FIELDS = [
@@ -25,6 +27,11 @@ const FIELDS = [
   { key: "work_type", label: "Work type", max: 100 },
   { key: "salary_text", label: "Salary text", max: 200 },
   { key: "source_url", label: "Job URL", max: 2000 },
+] as const;
+
+const DATE_FIELDS = [
+  { key: "posted_at", label: "Posted date" },
+  { key: "expires_at", label: "Expiration date" },
 ] as const;
 
 /**
@@ -45,6 +52,8 @@ export function JobEditForm({ job }: { job: EditableJob }) {
     salary_text: job.salary_text ?? "",
     source_url: job.source_url ?? "",
     contact_text: job.contact_text ?? "",
+    posted_at: job.posted_at ?? "",
+    expires_at: job.expires_at ?? "",
   }));
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
@@ -52,8 +61,12 @@ export function JobEditForm({ job }: { job: EditableJob }) {
     setBusy(true);
     setMessage(null);
     try {
-      const body: Record<string, string> = {};
-      for (const [key, value] of Object.entries(values)) body[key] = value.trim();
+      const body: Record<string, string | null> = {};
+      for (const [key, value] of Object.entries(values)) {
+        // Dates are nullable: an empty date input clears the field.
+        body[key] =
+          key === "posted_at" || key === "expires_at" ? value.trim() || null : value.trim();
+      }
 
       const res = await fetch(`/api/jobs/${job.id}`, {
         method: "PATCH",
@@ -112,6 +125,22 @@ export function JobEditForm({ job }: { job: EditableJob }) {
           />
         </div>
       ))}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {DATE_FIELDS.map((field) => (
+          <div key={field.key}>
+            <Label htmlFor={`edit-${field.key}`}>{field.label}</Label>
+            <Input
+              id={`edit-${field.key}`}
+              type="date"
+              value={values[field.key] ?? ""}
+              onChange={(event) =>
+                setValues((prev) => ({ ...prev, [field.key]: event.target.value }))
+              }
+              className="mt-1"
+            />
+          </div>
+        ))}
+      </div>
       <div>
         <Label htmlFor="edit-contact_text">Contact details in post</Label>
         <Textarea

@@ -31,9 +31,8 @@ Supabase runbook `DOCUMENTATION/supabase-setup.md`.
    ```
    `next.config.mjs` loads these from the repo root; real `process.env` wins if set.
 3. **Apply the schema** — run the migrations in order
-   (`0001_phase1_schema.sql`, `0002_phase3_extension_capture.sql`,
-   `0003_phase4_ai_checks.sql`, `0004_phase5_admin.sql`) in the SQL editor of
-   the dev project (tables, indexes, triggers, and RLS policies). Then seed
+   (`0001_phase1_schema.sql` through `0007_phase5_job_dates.sql`) in the SQL
+   editor of the dev project (tables, indexes, triggers, and RLS policies). Then seed
    your admin account:
    ```sql
    insert into admin_users (user_id) select id from auth.users where email = 'you@example.com';
@@ -141,6 +140,19 @@ posts, notes, or check results - and every account action is written to
 - RLS on every user table; service-role keys are server-only.
 - API routes validate with Zod, cap input sizes, rate limit per user, and never
   echo request content in errors or logs.
+
+## Guest mode (PRD 5.8)
+
+The public `/try` page works without an account: the deterministic rules run in
+your browser, warnings and verification links appear immediately, and AI is
+opt-in with consent (server-enforced 3 checks/day per IP; sign in for 20).
+Up to five results can be saved in this browser only; after you sign in, the
+dashboard asks before moving them into your account. Guest jobs never reach the
+server unless you import them.
+
+OCR for screenshots runs on-device too: `apps/web/scripts/copy-ocr-assets.mjs`
+copies Tesseract's worker/WASM/traineddata into `public/tesseract` before
+`dev`/`build` (gitignored, no CDN at runtime).
 
 ## Not yet done (launch items)
 

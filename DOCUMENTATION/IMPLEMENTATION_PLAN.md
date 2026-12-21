@@ -33,8 +33,9 @@ jobsafe/
     web/                  # Next.js dashboard + API
       app/
         (auth)/login/
-        dashboard/        # list, detail, new (paste form)
-        settings/         # export, delete, AI toggle
+        dashboard/        # list, detail, new (paste form), past applications
+        try/              # guest mode: browser rules, 5 local jobs, capped AI
+        settings/         # export, delete, AI consent + toggle
         extension-auth/   # Supabase session hand-off to the extension
         mfa/              # TOTP for admin accounts
         admin/            # owner dashboard (users, reports, health)
@@ -42,6 +43,7 @@ jobsafe/
           jobs/
           jobs/[id]/check/
           extract/        # AI field extraction from a pasted post
+          guest/          # guest checks (server-enforced AI cap)
           reports/
           export/
           account/
@@ -203,6 +205,8 @@ create policy "own reports" on reports for all using (auth.uid() = user_id) with
 - [ ] Jobs list page: cards on mobile, table on desktop; risk badge; filters (status, risk, source) and search.
 - [ ] Job detail page: snapshot, notes, status control, status history.
 - [ ] "Add job manually / paste post" form (also pre-filled from the side panel when metadata was readable).
+- [ ] Saved date fields: posted/expiration dates with an approximate marker; "Expired" only for a known past date; all editable.
+- [ ] Guest mode on a public page: rules in the browser, warnings and links without login, server-enforced AI cap, local-only jobs (max 5), import prompt after sign-in.
 - [ ] Past applications: paste a confirmation email; extract title, company and date where present.
 - [ ] Settings page: export CSV/JSON, delete all jobs, delete account, AI-check toggle.
 - [ ] API routes with Zod validation and auth checks (see Section 8 for endpoints).
@@ -342,6 +346,7 @@ function snippet(text: string, index: number, radius = 60) {
 - [ ] Screenshot input (file picker + paste), size/type/count checks, and OCR with bundled assets and progress.
 - [ ] OCR text cleanup and review-before-save.
 - [ ] Link parsing (`parseJobLink`) and private-reference storage.
+- [ ] Posted/expiration date fields in the panel (editable; approximate marker preserved).
 - [ ] Sign-in hand-off and session refresh.
 - [ ] Result panel with rules, AI explanation, and pending-check polling.
 - [ ] Consent notice before the first AI call (pasted content goes to the server and Groq; declining keeps rules-only).
@@ -760,6 +765,8 @@ AI_DAILY_LIMIT_PER_USER=20
 ## 12. Definition of Done (v1)
 
 - [ ] The user can paste a post (dashboard or side panel) or OCR screenshots; the extension reads no job-site page content and requests no host permissions.
+- [ ] Guest mode works without an account: browser rules, warnings visible, server-enforced AI cap, local-only jobs with a sign-in import prompt.
+- [ ] Saved dates are kept only when stated; expiration is never guessed; "Expired" shows only for a known past date.
 - [ ] Every saved job shows a rules-based result; AI explanation works with tool calling and validation; AI extraction only keeps values present in the input.
 - [ ] Dashboard is responsive on phone, tablet, and desktop, and passes basic accessibility checks.
 - [ ] Verification links present for every job with a company name.

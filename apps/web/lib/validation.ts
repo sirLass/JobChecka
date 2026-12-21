@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_DESCRIPTION_LENGTH } from "@jobsafe/shared";
+import { isValidDateOnly } from "./scam/dates";
 
 /**
  * Zod schemas for Phase 1 API routes (IMPLEMENTATION_PLAN section 8:
@@ -28,6 +29,12 @@ function isHttpUrl(value: string): boolean {
     return false;
   }
 }
+
+/** YYYY-MM-DD that is a real calendar date. */
+export const dateOnlySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+  .refine(isValidDateOnly, { message: "Enter a real date" });
 
 export const emailSchema = z.email("Enter a valid email address").max(254);
 
@@ -66,6 +73,10 @@ export const jobCreateSchema = z.object({
   contact_text: z.string().trim().max(4000).optional(),
   /** Reported by the extension adapter that produced the capture (traceability). */
   adapter_version: z.string().trim().max(100).optional(),
+  /** Dates from the post (PRD 5.1 saved fields). */
+  posted_at: dateOnlySchema.optional(),
+  expires_at: dateOnlySchema.optional(),
+  posted_at_approximate: z.boolean().optional(),
 });
 
 export const jobPatchSchema = z.object({
@@ -80,6 +91,8 @@ export const jobPatchSchema = z.object({
     .max(2000)
     .refine(isHttpUrl, { message: "source_url must be an http(s) URL" })
     .optional(),
+  posted_at: dateOnlySchema.nullable().optional(),
+  expires_at: dateOnlySchema.nullable().optional(),
   /** Application fields (go to the `applications` table, not `jobs`). */
   notes: z.string().trim().max(5000).optional(),
   status: z.enum(APPLICATION_STATUS_VALUES).optional(),
@@ -127,6 +140,8 @@ export const extractFieldsSchema = z.object({
       MAX_DESCRIPTION_LENGTH,
       `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters`,
     ),
+  /** Paste date (YYYY-MM-DD) used to convert relative posting dates. */
+  pasted_at: dateOnlySchema.optional(),
 });
 
 /** Past application: a confirmation email plus optionally corrected fields. */
@@ -136,4 +151,23 @@ export const pastApplicationSchema = z.object({
   company_name: z.string().trim().max(200).optional(),
   applied_at: z.string().datetime({ offset: true }).optional(),
   status: z.enum(APPLICATION_STATUS_VALUES).default("applied"),
+});
+
+/**
+ * Guest check (PRD 5.8): anonymous, no persistence. The server always runs the
+ * rules; AI runs only with explicit consent and within the server-enforced cap.
+ */
+export const guestCheckSchema = z.object({
+  description: z.string().trim().min(1, "Paste the job post first").max(MAX_DESCRIPTION_LENGTH),
+  title: z.string().trim().max(200).optional(),
+  company_name: z.string().trim().max(200).optional(),
+  location: z.string().trim().max(200).optional(),
+  work_type: z.string().trim().max(100).optional(),
+  salary_text: z.string().trim().max(200).optional(),
+  source_url: z
+    .string()
+    .max(2000)
+    .refine(isHttpUrl, { message: "source_url must be an http(s) URL" })
+    .optional(),
+  ai_consent: z.boolean().default(false),
 });

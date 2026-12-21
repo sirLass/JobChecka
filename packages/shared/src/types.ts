@@ -101,6 +101,12 @@ export interface ExtractedJobFields {
   location?: string;
   work_type?: string;
   salary_text?: string;
+  /** YYYY-MM-DD; only kept when the post states it (or derived from "5d ago"). */
+  posted_at?: string;
+  /** YYYY-MM-DD; only kept when the post states it - never guessed. */
+  expires_at?: string;
+  /** True when posted_at came from a relative phrase and the paste date. */
+  posted_at_approximate?: boolean;
 }
 
 /** A loaded entry from an official warning or licensed-agency list (Phase 0 sources doc). */

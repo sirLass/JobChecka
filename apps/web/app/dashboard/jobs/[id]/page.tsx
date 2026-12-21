@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { JobActions } from "@/components/job-actions";
 import { JobEditForm } from "@/components/job-edit-form";
 import { ScamCheckPanel, type ScamCheckView } from "@/components/scam-check-panel";
+import { isExpired } from "@/lib/scam/dates";
 
 export const metadata: Metadata = {
   title: "Job details",
@@ -30,6 +31,9 @@ interface JobDetail {
   source_url: string | null;
   content_hash: string;
   captured_at: string;
+  posted_at: string | null;
+  expires_at: string | null;
+  posted_at_approximate: boolean;
   applications:
     | {
         status: string;
@@ -115,6 +119,11 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     ["Location", job.location],
     ["Work type", job.work_type],
     ["Salary", job.salary_text],
+    [
+      "Posted",
+      job.posted_at ? `${job.posted_at}${job.posted_at_approximate ? " (approx.)" : ""}` : null,
+    ],
+    ["Expires", job.expires_at],
     ["Source", PLATFORM_LABELS[job.source_platform] ?? job.source_platform],
     ["Saved at", formatDateTime(job.captured_at)],
   ];
@@ -141,11 +150,16 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             </a>
           ) : null}
         </div>
-        <Badge
-          className={status === "saved" ? "bg-zinc-100 text-zinc-800" : "bg-sky-100 text-sky-800"}
-        >
-          {status}
-        </Badge>
+        <div className="flex items-center gap-2">
+          {isExpired(job.expires_at) ? (
+            <Badge className="bg-red-100 text-red-800">Expired</Badge>
+          ) : null}
+          <Badge
+            className={status === "saved" ? "bg-zinc-100 text-zinc-800" : "bg-sky-100 text-sky-800"}
+          >
+            {status}
+          </Badge>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
@@ -160,7 +174,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               {facts.map(([label, value]) => (
                 <div key={label}>
                   <dt className="font-medium text-zinc-500">{label}</dt>
-                  <dd className="text-zinc-900">{value || "—"}</dd>
+                  <dd className="text-zinc-900">
+                    {value || (label === "Company" || label === "Salary" ? "Not stated" : "—")}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -191,6 +207,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 salary_text: job.salary_text,
                 source_url: job.source_url,
                 contact_text: job.contact_text,
+                posted_at: job.posted_at,
+                expires_at: job.expires_at,
               }}
             />
           </CardContent>

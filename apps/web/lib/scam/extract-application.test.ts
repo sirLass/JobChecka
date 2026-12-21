@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dateAppearsInText, filterApplicationFields } from "./extract-application.ts";
+import { dateAppearsInText } from "./dates.ts";
+import { filterApplicationFields } from "./extract-application.ts";
 
 const EMAIL = [
   "Hi Brian,",

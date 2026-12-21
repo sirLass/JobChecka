@@ -15,6 +15,8 @@ export default tseslint.config(
       "pnpm-lock.yaml",
       "**/*.jsonl",
       "eval/groq-results/**",
+      // Generated OCR assets copied from node_modules (gitignored).
+      "apps/web/public/tesseract/**",
     ],
   },
   eslint.configs.recommended,

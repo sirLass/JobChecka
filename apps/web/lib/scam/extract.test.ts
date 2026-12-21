@@ -52,4 +52,35 @@ describe("filterExtractedFields", () => {
     expect(filterExtractedFields([], INPUT)).toEqual({});
     expect(filterExtractedFields("title", INPUT)).toEqual({});
   });
+
+  it("keeps explicit dates only when the post states them", () => {
+    const input = "Posted March 12, 2026. Apply before April 1, 2026.";
+    const fields = filterExtractedFields(
+      { posted_at: "2026-03-12", expires_at: "2026-04-01" },
+      input,
+      new Date("2026-12-21T00:00:00Z"),
+    );
+    expect(fields.posted_at).toBe("2026-03-12");
+    expect(fields.expires_at).toBe("2026-04-01");
+    expect(fields.posted_at_approximate).toBeUndefined();
+  });
+
+  it("converts a relative posting date and marks it approximate", () => {
+    const fields = filterExtractedFields(
+      { posted_at: "2026-01-01" },
+      "Posted 5d ago. Send your resume to hr@acme.ph.",
+      new Date("2026-12-21T00:00:00Z"),
+    );
+    expect(fields.posted_at).toBe("2026-12-16");
+    expect(fields.posted_at_approximate).toBe(true);
+  });
+
+  it("never guesses an expiration date", () => {
+    const fields = filterExtractedFields(
+      { expires_at: "2026-12-31" },
+      "No deadline given. Apply anytime.",
+      new Date("2026-12-21T00:00:00Z"),
+    );
+    expect(fields.expires_at).toBeUndefined();
+  });
 });

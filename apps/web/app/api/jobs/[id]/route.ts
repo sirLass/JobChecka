@@ -55,7 +55,7 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
     const { data: owned } = await supabase.from("jobs").select("id").eq("id", id).maybeSingle();
     if (!owned) throw badId();
 
-    const jobFields: Record<string, string> = {};
+    const jobFields: Record<string, string | null> = {};
     const jobKeys = [
       "title",
       "company_name",
@@ -64,6 +64,8 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
       "salary_text",
       "contact_text",
       "source_url",
+      "posted_at",
+      "expires_at",
     ] as const;
     for (const key of jobKeys) {
       const value = body[key];

@@ -17,6 +17,8 @@ export interface RateLimitResult {
   ok: boolean;
   /** Seconds to wait before retrying (0 when ok). */
   retryAfterSeconds: number;
+  /** Requests still allowed in the current window (after this one when ok). */
+  remaining: number;
 }
 
 export function rateLimit(
@@ -33,6 +35,7 @@ export function rateLimit(
     return {
       ok: false,
       retryAfterSeconds: Math.max(1, Math.ceil((oldest + windowMs - now) / 1000)),
+      remaining: 0,
     };
   }
 
@@ -46,7 +49,7 @@ export function rateLimit(
     }
   }
 
-  return { ok: true, retryAfterSeconds: 0 };
+  return { ok: true, retryAfterSeconds: 0, remaining: Math.max(0, limit - list.length) };
 }
 
 /** Best-effort identity for a request: the user id when signed in, otherwise IP. */

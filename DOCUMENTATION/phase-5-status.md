@@ -85,6 +85,23 @@ Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
 > JobStreet/Indeed in favor of a paste/screenshot extension. The capture code
 > was removed accordingly; see `phase-3-status.md`.
 
+### PRD v0.2 completion (guest mode + saved dates)
+
+- **Saved fields** (PRD 5.1): posted/expiration dates plus an approximate
+  marker (`0007`). AI extraction keeps a date only when the post states it,
+  converts relative phrases ("5d ago") from the paste date and marks them
+  approximate, and never guesses an expiration date. The detail page shows
+  "Not stated" defaults and an "Expired" badge only for a known past date; all
+  fields are editable; CSV export includes the dates.
+- **Guest mode** (PRD 5.8): public `/try` page. Rules run in the browser (the
+  deterministic engine is client-safe), warnings and verification links need no
+  account, AI is opt-in with consent and a server-enforced 3/day per IP
+  (`POST /api/guest/check`), and up to 5 results are kept in `localStorage` only
+  - the server stores nothing. The dashboard asks before importing guest jobs
+    after sign-in. Guests get no sync/export/reports.
+    Design note: guest mode lives on `/try` in the web app (which now also does
+    on-device screenshot OCR); the extension side panel remains sign-in-only.
+
 ## Checks
 
 - `pnpm typecheck` / `lint` / `format:check` ✅
@@ -96,7 +113,7 @@ Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
 
 ## Still open (needs real accounts / deployment / people)
 
-1. Apply migrations `0001`-`0004`, seed `admin_users`, enable TOTP - needs Supabase.
+1. Apply migrations `0001`-`0007`, seed `admin_users`, enable TOTP - needs Supabase.
 2. Backups/restore test, account-deletion end-to-end check, load test of the
    check endpoint - need a deployed environment.
 3. Chrome Web Store listing (icons, screenshots, privacy disclosures),

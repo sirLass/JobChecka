@@ -55,6 +55,7 @@ of `jobsafe-dev` (and later `jobsafe-prod`):
 | `0004_phase5_admin.sql`             | 5     | profiles, admin_users, admin_audit_log, AI usage columns, `touch_last_seen()` |
 | `0005_phase5_prd_gaps.sql`          | 5     | latest-check summary on jobs, AI toggle, application_events, report review    |
 | `0006_phase5_ai_consent.sql`        | 5     | `profiles.ai_consent` + get/set consent functions                             |
+| `0007_phase5_job_dates.sql`         | 5     | posted/expiration dates + approximate marker on jobs                          |
 
 After applying `0004`, seed your own account as admin (replace the email):
 

@@ -3,9 +3,11 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { jobsListQuerySchema, APPLICATION_STATUS_VALUES, JOB_SOURCES } from "@/lib/validation";
 import { formatDateTime, statusBadgeClass } from "@/lib/utils";
+import { isExpired } from "@/lib/scam/dates";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { GuestImport } from "@/components/guest-import";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -38,6 +40,7 @@ interface JobRow {
   captured_at: string;
   latest_risk_level: string | null;
   latest_check_status: string | null;
+  expires_at: string | null;
   applications:
     | {
         status: string;
@@ -155,6 +158,8 @@ export default async function JobsPage({
           Add job
         </Link>
       </div>
+
+      <GuestImport />
 
       <form method="get" action="/dashboard" className="mb-6" aria-label="Filter jobs">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -291,6 +296,11 @@ export default async function JobsPage({
                           Checking…
                         </span>
                       ) : null}
+                      {isExpired(job.expires_at) ? (
+                        <span className="rounded-full bg-red-100 px-2 py-0.5 font-medium text-red-800">
+                          Expired
+                        </span>
+                      ) : null}
                       <span className="text-zinc-400">
                         {PLATFORM_LABELS[job.source_platform] ?? job.source_platform} ·{" "}
                         {formatDateTime(job.captured_at)}
@@ -345,6 +355,9 @@ export default async function JobsPage({
                       ) : (
                         <span className="text-xs text-zinc-400">—</span>
                       )}
+                      {isExpired(job.expires_at) ? (
+                        <Badge className="ml-1 bg-red-100 text-red-800">Expired</Badge>
+                      ) : null}
                     </TableCell>
                     <TableCell>
                       {PLATFORM_LABELS[job.source_platform] ?? job.source_platform}

@@ -361,6 +361,19 @@ export async function insertRulesOnlyCheck(
 }
 
 /**
+ * Tool context for server-side callers: network tools always work; warning
+ * lists and community report counts need the service-role client.
+ */
+export function createToolContext(admin: SupabaseClient | null): ToolContext {
+  if (!admin) return { fetch };
+  return {
+    fetch,
+    warningListLookup: (key) => warningListLookup(admin, key),
+    userReportCounts: (keys) => userReportCounts(admin, keys),
+  };
+}
+
+/**
  * Worker: process one pending check. Claims the row atomically, retries up to
  * CHECK_MAX_RETRIES, and always leaves the row in a terminal or re-claimable
  * state. Never logs or stores post content.
@@ -398,11 +411,7 @@ export async function processCheck(checkId: string): Promise<void> {
       const row = job as CheckJob;
       const ruleHits = runRules(toPost(row));
       const client = createGroqClient();
-      const toolContext: ToolContext = {
-        fetch,
-        warningListLookup: (key) => warningListLookup(admin, key),
-        userReportCounts: (keys) => userReportCounts(admin, keys),
-      };
+      const toolContext = createToolContext(admin);
       const outcome = await runAiCheck(row, ruleHits, {
         client,
         toolImpls: createToolImpls(toolContext),

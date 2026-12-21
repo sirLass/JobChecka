@@ -5,6 +5,7 @@
  */
 
 import type { ChatClient } from "./groq.ts";
+import { dateAppearsInText } from "./dates.ts";
 import { extractJsonObject, normalizeForMatch } from "./validate.ts";
 
 export const EXTRACT_APPLICATION_PROMPT = `You read one job-application confirmation email and extract fields.
@@ -26,31 +27,7 @@ export interface ExtractedApplicationFields {
   applied_at?: string;
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_FIELD = 200;
-
-/** True when the email plausibly mentions this date (year + month name or numeric day/month). */
-export function dateAppearsInText(date: string, text: string): boolean {
-  if (!DATE_RE.test(date)) return false;
-  const parsed = new Date(`${date}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return false;
-
-  const year = String(parsed.getUTCFullYear());
-  const month = parsed.getUTCMonth() + 1;
-  const day = parsed.getUTCDate();
-  const monthName = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" })
-    .format(parsed)
-    .toLowerCase();
-  const haystack = text.toLowerCase();
-  if (!haystack.includes(year)) return false;
-
-  return (
-    haystack.includes(monthName) ||
-    new RegExp(`\\b0?${month}[/\\-. ]0?${day}\\b`).test(haystack) ||
-    new RegExp(`\\b0?${day}[/\\-. ]0?${month}\\b`).test(haystack) ||
-    haystack.includes(date)
-  );
-}
 
 /** Keep only values the email actually contains (and a plausible date). */
 export function filterApplicationFields(raw: unknown, input: string): ExtractedApplicationFields {

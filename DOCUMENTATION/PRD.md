@@ -180,7 +180,7 @@ Google's Safe Browsing API is for non-commercial use only. If the app ever earns
 
 ### 5.3 Dashboard
 
-- Login by email magic link and/or Google sign-in.
+- Login by Google sign-in and/or email magic link. Guests can use the limited mode in 5.8.
 - Job list with risk badge, status, source and date; filters and title/company search.
 - Job detail: saved post, report, notes, status history, verification links.
 - Actions: change status, mark as Applied, edit fields, re-run, report, mark "warning was wrong," delete.
@@ -215,6 +215,23 @@ Links the user opens themselves: SEC company search, DMW licensed agency check, 
 - The resume is not stored unless the user chooses to save it.
 - Needs separate consent, and counts toward the daily AI cap.
 - For a High risk job, show a warning and do not offer tailoring.
+
+### 5.8 Guest mode
+
+| Feature                               | Guest                      | Signed in        |
+| ------------------------------------- | -------------------------- | ---------------- |
+| Paste or screenshot check             | Yes                        | Yes              |
+| Rule warnings and verification links  | Yes                        | Yes              |
+| AI field extraction and report        | 3 per day                  | 20 per day       |
+| Save and track jobs                   | Up to 5, this browser only | Saved to account |
+| Sync, reminders, export, scam reports | No                         | Yes              |
+
+- Red flags are never hidden behind a login.
+- Guest rules run in the browser. AI use needs consent first; without it, rules only and manual fields.
+- Guest AI limits are enforced on the server.
+- Guest jobs are not stored on the server. Warn that clearing browser data deletes them.
+- On sign-up, ask before moving guest jobs into the account.
+- Follow-up reminders: in-app, default 7 days after "Applied" with no update; the user can turn them off.
 
 ---
 
@@ -314,7 +331,7 @@ Minimal permissions (side panel, storage), no job-site host permissions, no remo
 ## 9. Security Requirements
 
 - API keys on the server only.
-- Authenticate every call; rate limits; text and image size limits.
+- Authenticate every call except limited guest checks; rate limits; text and image size limits.
 - Sanitize all input, including OCR output, before rendering.
 - Never open links from a post.
 - Prompt-injection defenses (6.3, 6.4); tools are read-only.

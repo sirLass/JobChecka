@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LoginForm } from "@/components/login-form";
 
 export const metadata: Metadata = {
@@ -37,6 +38,13 @@ export default async function LoginPage({
       ) : null}
 
       <LoginForm />
+
+      <p className="mt-4 text-center text-sm text-zinc-600">
+        Just checking a post?{" "}
+        <Link href="/try" className="font-medium text-teal-700 underline underline-offset-2">
+          Try it without an account
+        </Link>
+      </p>
 
       <p className="mt-8 text-center text-xs text-zinc-500">
         Only the job posts you choose to save are stored. Nothing is read in the background.

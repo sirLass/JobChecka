@@ -52,6 +52,8 @@ const ui = {
   fieldLocation: byId<HTMLInputElement>("field-location"),
   fieldWorkType: byId<HTMLInputElement>("field-work-type"),
   fieldSalary: byId<HTMLInputElement>("field-salary"),
+  fieldPosted: byId<HTMLInputElement>("field-posted"),
+  fieldExpires: byId<HTMLInputElement>("field-expires"),
   saveButton: byId<HTMLButtonElement>("save-button"),
   saveStatus: byId<HTMLParagraphElement>("save-status"),
   result: byId<HTMLDivElement>("result"),
@@ -221,34 +223,50 @@ ui.linkUrl.addEventListener("input", () => {
 // Details fields
 // ---------------------------------------------------------------------------
 
-const FIELD_INPUTS: Record<keyof ExtractedFields, HTMLInputElement> = {
+const FIELD_INPUTS: Record<
+  "title" | "company_name" | "location" | "work_type" | "salary_text" | "posted_at" | "expires_at",
+  HTMLInputElement
+> = {
   title: ui.fieldTitle,
   company_name: ui.fieldCompany,
   location: ui.fieldLocation,
   work_type: ui.fieldWorkType,
   salary_text: ui.fieldSalary,
+  posted_at: ui.fieldPosted,
+  expires_at: ui.fieldExpires,
 };
+
+type EditableFieldKey = keyof typeof FIELD_INPUTS;
+
+/** Set when posted_at came from a relative phrase; cleared on manual edit. */
+let postedAtApproximate = false;
+ui.fieldPosted.addEventListener("input", () => {
+  postedAtApproximate = false;
+});
 
 function readFields(): ExtractedFields {
   const fields: ExtractedFields = {};
   for (const [key, input] of Object.entries(FIELD_INPUTS) as [
-    keyof ExtractedFields,
+    EditableFieldKey,
     HTMLInputElement,
   ][]) {
     const value = input.value.trim();
     if (value) fields[key] = value;
   }
+  if (postedAtApproximate && fields.posted_at) fields.posted_at_approximate = true;
   return fields;
 }
 
 function fillFields(fields: ExtractedFields): void {
+  const postedWasEmpty = !ui.fieldPosted.value.trim();
   for (const [key, input] of Object.entries(FIELD_INPUTS) as [
-    keyof ExtractedFields,
+    EditableFieldKey,
     HTMLInputElement,
   ][]) {
     const value = fields[key];
     if (value && !input.value.trim()) input.value = value;
   }
+  if (postedWasEmpty && fields.posted_at_approximate) postedAtApproximate = true;
 }
 
 // ---------------------------------------------------------------------------

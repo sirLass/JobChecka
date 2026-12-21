@@ -131,6 +131,9 @@ export async function POST(request: NextRequest) {
         contact_text:
           body.contact_text ?? formatContacts(extractContacts(body.description)) ?? null,
         adapter_version: body.adapter_version ?? null,
+        posted_at: body.posted_at ?? null,
+        expires_at: body.expires_at ?? null,
+        posted_at_approximate: body.posted_at_approximate ?? false,
         content_hash: hash,
       })
       .select()

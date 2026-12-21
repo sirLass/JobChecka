@@ -34,6 +34,10 @@ export interface CapturePayload {
   location?: string;
   work_type?: string;
   salary_text?: string;
+  /** Dates from the post (PRD 5.1 saved fields). */
+  posted_at?: string;
+  expires_at?: string;
+  posted_at_approximate?: boolean;
   description: string;
   contact_text?: string;
 }
