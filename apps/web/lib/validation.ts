@@ -110,3 +110,15 @@ export const adminSuspendSchema = z.object({
 export const aiChecksSchema = z.object({
   enabled: z.boolean(),
 });
+
+/** AI field extraction from a pasted / OCR'd post. */
+export const extractFieldsSchema = z.object({
+  description: z
+    .string()
+    .trim()
+    .min(1, "Description is required")
+    .max(
+      MAX_DESCRIPTION_LENGTH,
+      `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters`,
+    ),
+});

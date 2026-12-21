@@ -1,38 +1,38 @@
 /**
- * Background service worker (Manifest V3).
+ * Background service worker (Manifest V3, PRD v0.2).
  *
  * Responsibilities:
- * - own the Supabase session handed over by the web app (refresh when near expiry)
- * - call the JobSafe API with a Bearer token on behalf of content script / popup
- * - remember recent captures for the popup
- * - cache adapter kill-switch config
+ * - own the Supabase session handed over by the web app (refresh near expiry)
+ * - call the JobSafe API with a Bearer token for the side panel
+ * - remember recent captures, cache the small public server config
+ * - open the side panel on toolbar click
  * - reflect check risk levels on the toolbar badge
  *
- * Chrome may stop this worker at any time, so no check state is kept in memory:
- * pending checks are polled by the page that started them, and everything the
- * popup needs is in chrome.storage.
+ * Chrome may stop this worker at any time: no check state is kept in memory,
+ * everything the side panel needs is in chrome.storage.
  */
 
 import {
-  ADAPTER_CONFIG_TTL_MS,
   API_PATHS,
   MAX_RECENT_CAPTURES,
+  REMOTE_CONFIG_TTL_MS,
   SESSION_REFRESH_MARGIN_MS,
   WEB_PATHS,
 } from "../config.ts";
 import {
-  type AdapterConfig,
   type CapturePayload,
   type CaptureResult,
   type CheckSummary,
   type ExternalMessage,
-  type PopupState,
+  type ExtractedFields,
   type RecentCapture,
+  type RemoteConfig,
   type RequestMessage,
   type Response,
   type SessionInfo,
+  type SidePanelState,
 } from "../lib/messages.ts";
-import { getAutoCheck, getLocal, setAutoCheck, setLocal } from "../lib/storage.ts";
+import { getLocal, setLocal } from "../lib/storage.ts";
 
 // ---------------------------------------------------------------------------
 // Session handling
@@ -46,7 +46,7 @@ interface RefreshResponse {
 }
 
 async function refreshSession(session: SessionInfo): Promise<SessionInfo | null> {
-  const config = await getAdapterConfig(false);
+  const config = await getRemoteConfig(false);
   if (!config.supabaseUrl || !config.supabaseAnonKey || !session.refresh_token) return null;
 
   try {
@@ -106,22 +106,6 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await res.json()) as T;
 }
 
-function toRecentCapture(
-  payload: CapturePayload,
-  jobId: string,
-  check: CheckSummary | null,
-): RecentCapture {
-  return {
-    jobId,
-    title: payload.title,
-    company: payload.company_name,
-    riskLevel: check?.risk_level,
-    status: check?.status,
-    source: payload.source_platform,
-    capturedAt: new Date().toISOString(),
-  };
-}
-
 async function saveRecent(capture: RecentCapture): Promise<void> {
   const recent = await getLocal("recentCaptures");
   const next = [capture, ...recent.filter((r) => r.jobId !== capture.jobId)].slice(
@@ -137,7 +121,7 @@ interface JobsCreateResponse {
   status?: string;
 }
 
-async function captureJob(payload: CapturePayload): Promise<CaptureResult> {
+async function saveJob(payload: CapturePayload): Promise<CaptureResult> {
   const data = await apiFetch<JobsCreateResponse>(API_PATHS.jobs, {
     method: "POST",
     body: JSON.stringify(payload),
@@ -145,7 +129,15 @@ async function captureJob(payload: CapturePayload): Promise<CaptureResult> {
   const jobId = data.job?.id;
   if (!jobId) throw new Error("The server did not return a saved job.");
   const check = data.check ?? null;
-  await saveRecent(toRecentCapture(payload, jobId, check));
+  await saveRecent({
+    jobId,
+    title: payload.title,
+    company: payload.company_name,
+    riskLevel: check?.risk_level,
+    status: check?.status,
+    source: payload.source_platform,
+    capturedAt: new Date().toISOString(),
+  });
   await reflectBadge(check?.risk_level);
   const baseUrl = await getLocal("apiBaseUrl");
   return {
@@ -153,7 +145,16 @@ async function captureJob(payload: CapturePayload): Promise<CaptureResult> {
     check,
     status: data.status ?? check?.status ?? "saved",
     dashboardUrl: `${baseUrl}${WEB_PATHS.dashboard}/jobs/${jobId}`,
+    duplicate: data.status === "duplicate",
   };
+}
+
+async function extractFields(description: string): Promise<ExtractedFields> {
+  const data = await apiFetch<{ fields?: ExtractedFields; ai?: boolean }>(API_PATHS.extract, {
+    method: "POST",
+    body: JSON.stringify({ description }),
+  });
+  return data.fields ?? {};
 }
 
 interface CheckResponse {
@@ -170,36 +171,29 @@ async function pollCheck(jobId: string): Promise<CheckSummary | null> {
 }
 
 // ---------------------------------------------------------------------------
-// Adapter config (remote kill switch)
+// Public server config (Supabase URL / anon key for session refresh)
 // ---------------------------------------------------------------------------
 
-const DEFAULT_ADAPTERS: Record<string, boolean> = { jobstreet: true, indeed: true };
-
-async function getAdapterConfig(force: boolean): Promise<AdapterConfig> {
-  const cached = await getLocal("adapterConfig");
-  if (!force && cached && Date.now() - (cached.fetchedAt ?? 0) < ADAPTER_CONFIG_TTL_MS) {
+async function getRemoteConfig(force: boolean): Promise<RemoteConfig> {
+  const cached = await getLocal("remoteConfig");
+  if (!force && cached && Date.now() - (cached.fetchedAt ?? 0) < REMOTE_CONFIG_TTL_MS) {
     return cached;
   }
   try {
     const baseUrl = await getLocal("apiBaseUrl");
     const res = await fetch(`${baseUrl}${API_PATHS.extensionConfig}`);
     if (!res.ok) throw new Error(String(res.status));
-    const data = (await res.json()) as Omit<AdapterConfig, "fetchedAt">;
-    const config: AdapterConfig = {
-      adapters: { ...DEFAULT_ADAPTERS, ...(data.adapters ?? {}) },
-      supabaseUrl: data.supabaseUrl,
-      supabaseAnonKey: data.supabaseAnonKey,
-      fetchedAt: Date.now(),
-    };
-    await setLocal("adapterConfig", config);
+    const data = (await res.json()) as Omit<RemoteConfig, "fetchedAt">;
+    const config: RemoteConfig = { ...data, fetchedAt: Date.now() };
+    await setLocal("remoteConfig", config);
     return config;
   } catch {
-    return cached ?? { adapters: DEFAULT_ADAPTERS };
+    return cached ?? {};
   }
 }
 
 // ---------------------------------------------------------------------------
-// Badge
+// Badge + side panel
 // ---------------------------------------------------------------------------
 
 async function reflectBadge(riskLevel?: string): Promise<void> {
@@ -213,65 +207,52 @@ async function reflectBadge(riskLevel?: string): Promise<void> {
   if (style.text) await chrome.action.setBadgeBackgroundColor({ color: style.color });
 }
 
+async function openSidePanelOnActionClick(): Promise<void> {
+  try {
+    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+  } catch {
+    // Older Chrome builds: the action simply does nothing instead of crashing.
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Message routing
 // ---------------------------------------------------------------------------
 
-async function getPopupState(): Promise<PopupState> {
-  const [session, apiBaseUrl, recent, autoCheck] = await Promise.all([
+async function getSidePanelState(): Promise<SidePanelState> {
+  const [session, apiBaseUrl, recent] = await Promise.all([
     getLocal("session"),
     getLocal("apiBaseUrl"),
     getLocal("recentCaptures"),
-    getAutoCheck(),
   ]);
   return {
     signedIn: Boolean(session),
     email: session?.email,
     apiBaseUrl,
-    autoCheck,
     recent,
   };
 }
 
 async function handleMessage(message: RequestMessage): Promise<Response> {
   switch (message.type) {
-    case "CAPTURE_JOB": {
-      const result = await captureJob(message.capture);
-      return { ok: true, data: result };
-    }
-    case "CAPTURE_PASTE": {
-      const result = await captureJob({
-        source_platform: "manual",
-        source_url: message.sourceUrl,
-        description: message.description,
-      });
-      return { ok: true, data: result };
-    }
-    case "POLL_CHECK": {
-      const check = await pollCheck(message.jobId);
-      return { ok: true, data: check };
-    }
-    case "GET_STATE": {
-      return { ok: true, data: await getPopupState() };
-    }
-    case "SIGN_OUT": {
+    case "SAVE_JOB":
+      return { ok: true, data: await saveJob(message.payload) };
+    case "EXTRACT_FIELDS":
+      return { ok: true, data: await extractFields(message.description) };
+    case "POLL_CHECK":
+      return { ok: true, data: await pollCheck(message.jobId) };
+    case "GET_STATE":
+      return { ok: true, data: await getSidePanelState() };
+    case "SIGN_OUT":
       await setLocal("session", null);
       await reflectBadge();
       return { ok: true, data: null };
-    }
-    case "GET_ADAPTER_CONFIG": {
-      return { ok: true, data: await getAdapterConfig(message.force === true) };
-    }
     case "SET_API_BASE_URL": {
       const url = message.apiBaseUrl.replace(/\/+$/, "");
       if (!/^https?:\/\//.test(url)) return { ok: false, error: "Use an http(s) URL." };
       await setLocal("apiBaseUrl", url);
-      await setLocal("adapterConfig", null);
+      await setLocal("remoteConfig", null);
       return { ok: true, data: url };
-    }
-    case "SET_AUTO_CHECK": {
-      await setAutoCheck(message.enabled);
-      return { ok: true, data: message.enabled };
     }
     default:
       return { ok: false, error: "Unknown request." };
@@ -306,7 +287,7 @@ chrome.runtime.onMessageExternal.addListener((message: unknown, _sender, sendRes
     email: external.session.email,
   };
   setLocal("session", session)
-    .then(() => getAdapterConfig(true))
+    .then(() => getRemoteConfig(true))
     .then(() => sendResponse({ ok: true, data: { email: session.email } } satisfies Response))
     .catch(() =>
       sendResponse({ ok: false, error: "Could not store the session." } satisfies Response),
@@ -314,7 +295,11 @@ chrome.runtime.onMessageExternal.addListener((message: unknown, _sender, sendRes
   return true;
 });
 
-// Refresh adapter config on browser start so kill switches are current.
+chrome.runtime.onInstalled.addListener(() => {
+  void openSidePanelOnActionClick();
+});
+
 chrome.runtime.onStartup.addListener(() => {
-  void getAdapterConfig(true);
+  void openSidePanelOnActionClick();
+  void getRemoteConfig(true);
 });

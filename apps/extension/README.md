@@ -1,7 +1,12 @@
-# JobSafe Tracker extension (Chrome MV3)
+# JobSafe Tracker extension (Chrome MV3 side panel)
 
-Captures job posts from JobStreet PH and Indeed PH, shows the instant rules
-check, and saves everything to your JobSafe Tracker dashboard.
+Paste a job post (or read screenshots with on-device OCR), run the warning-sign
+check, and save everything to your private JobSafe Tracker dashboard.
+
+**PRD v0.2:** the extension reads no page content and requests no access to job
+sites. It is a side panel around the paste / screenshot / check flow. One-click
+capture for specifically permitted sites is a later, separately-approved
+feature (empty list today, served by `GET /api/extension/config`).
 
 ## Build
 
@@ -12,17 +17,21 @@ pnpm --filter @jobsafe/extension build   # writes apps/extension/dist
 pnpm --filter @jobsafe/extension dev
 ```
 
+The build bundles Tesseract's worker, LSTM WASM core, and English traineddata
+into `dist/tesseract/` (~22 MB) so OCR runs fully on-device with no CDN and no
+remote code.
+
 ## Load it in Chrome
 
 1. Open `chrome://extensions`, enable **Developer mode**.
 2. **Load unpacked** → select `apps/extension/dist`.
-3. Start the dashboard (`pnpm dev:web`) and sign in there, then open the popup
-   and click **Sign in** (it hands the session from the web app to the
-   extension).
-4. Open a job page on JobStreet PH or Indeed PH and click **Check & Save**.
+3. Start the dashboard (`pnpm dev:web`), sign in there, then open the side panel
+   (toolbar icon), click **Sign in**, and approve the handoff tab.
+4. Paste a post (or add screenshots and click **Read screenshots**), review the
+   text, then **Check & save**.
 
-The popup's Settings section points the extension at a different server URL
-(default `http://localhost:3000`).
+The Settings section at the bottom points the extension at a different server
+URL (default `http://localhost:3000`).
 
 ## Layout
 
@@ -30,11 +39,8 @@ The popup's Settings section points the extension at a different server URL
 src/
   manifest.ts        typed MV3 manifest, written to dist/manifest.json at build time
   background/        service worker: session refresh, API calls, badge, storage
-  content/           on-page capture button/panel + site adapters + sanitizer
-    adapters/        jobstreet.ts, indeed.ts (JSON-LD first, DOM fallbacks)
-  popup/             popup UI (sign-in state, recent captures, paste, settings)
+  sidepanel/         the UI: paste/screenshot flow, OCR, result rendering
   lib/               message contracts, typed storage helpers
-fixtures/            saved HTML pages used by adapter unit tests
 ```
 
 Tests live next to the code and run from the repo root:

@@ -72,7 +72,7 @@ Exit code 0 → all attacks blocked.
 
 ## Scam checks (Phases 2–4)
 
-Saving a job (paste **or** extension capture) runs the deterministic rules engine
+Saving a job (dashboard paste or the extension side panel) runs the deterministic rules engine
 immediately and writes a `scam_checks` row. If `GROQ_API_KEY` + `GROQ_MODEL` are
 set, the post is also queued for a background AI explanation with tool calls
 (email/website match, RDAP domain age, Safe Browsing lookup, warning lists,
@@ -110,8 +110,9 @@ explanation is stored in `result` after validation.
 | GET/POST/DELETE  | `/api/jobs`                    | List (filters/page) · create · delete ALL               |
 | GET/PATCH/DELETE | `/api/jobs/:id`                | Detail (with latest check) · edit/status/notes · delete |
 | GET/POST         | `/api/jobs/:id/check`          | Poll the latest check · enqueue a (re-)check            |
+| POST             | `/api/extract`                 | AI field extraction from a pasted post (validated)      |
 | POST             | `/api/reports`                 | Scam / false-alarm / helpful feedback (internal)        |
-| GET              | `/api/extension/config`        | Public adapter kill switches + Supabase public config   |
+| GET              | `/api/extension/config`        | Public Supabase config + approved capture sites (none)  |
 | POST             | `/api/admin/users/:id/suspend` | Admin: suspend/unsuspend (auth ban + audit log)         |
 | DELETE           | `/api/admin/users/:id`         | Admin: delete an account (audit log)                    |
 | GET              | `/api/export?format=csv\|json` | Download your data                                      |

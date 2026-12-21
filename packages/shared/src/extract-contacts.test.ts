@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { emailDomain, extractContacts, isShortenedUrl, urlHost } from "./extract-contacts";
+import {
+  emailDomain,
+  extractContacts,
+  formatContacts,
+  isShortenedUrl,
+  urlHost,
+} from "./extract-contacts";
 
 describe("extractContacts", () => {
   it("finds emails, phones, urls, and chat handles at once", () => {
@@ -53,5 +59,15 @@ describe("helpers", () => {
   it("flags known shorteners", () => {
     expect(isShortenedUrl(urlHost("bit.ly/applyfast"))).toBe(true);
     expect(isShortenedUrl(urlHost("careers.acme.ph"))).toBe(false);
+  });
+
+  it("formats contacts into the saved contact_text summary", () => {
+    const text = formatContacts(
+      extractContacts("Email hr@acme.ph, call 0917 555 0100, or Telegram @acmehr"),
+    );
+    expect(text).toContain("Emails: hr@acme.ph");
+    expect(text).toContain("Phones: 09175550100");
+    expect(text).toContain("Chat: telegram");
+    expect(formatContacts(extractContacts("no contacts here"))).toBeUndefined();
   });
 });

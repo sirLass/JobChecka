@@ -17,8 +17,8 @@ deterministic rules engine + AI explanations with tool calling.
 
 ```
 apps/
-  web/            Next.js dashboard + API (Phases 1-4)
-  extension/      Chrome MV3 extension, JobStreet PH + Indeed PH adapters (Phase 3)
+  web/            Next.js dashboard + API (Phases 1-5)
+  extension/      Chrome MV3 side panel: paste/screenshot + OCR (PRD v0.2)
 packages/
   shared/         Shared types, constants, pure helpers (all phases)
 tools/            Zero-dependency scripts (Groq model benchmark, etc.)

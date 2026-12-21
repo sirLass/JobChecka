@@ -5,3 +5,5 @@ packages:
 # explicitly allow esbuild's postinstall (binary validation); everything else runs no build scripts
 allowBuilds:
   esbuild: true
+  # tesseract.js's postinstall is only an OpenCollective donation notice.
+  tesseract.js: false

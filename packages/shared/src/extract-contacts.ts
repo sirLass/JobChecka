@@ -125,6 +125,20 @@ export function urlHost(url: string): string {
   }
 }
 
+/** Compact contact_text summary for a saved job (emails, phones, chat, links). */
+export function formatContacts(contacts: ExtractedContacts): string | undefined {
+  const lines: string[] = [];
+  if (contacts.emails.length > 0) lines.push(`Emails: ${contacts.emails.join(", ")}`);
+  if (contacts.phones.length > 0) lines.push(`Phones: ${contacts.phones.join(", ")}`);
+  if (contacts.chatHandles.length > 0) {
+    lines.push(
+      `Chat: ${contacts.chatHandles.map((h) => `${h.platform} (${h.handle})`).join(", ")}`,
+    );
+  }
+  if (contacts.urls.length > 0) lines.push(`Links: ${contacts.urls.slice(0, 10).join(", ")}`);
+  return lines.length > 0 ? lines.join("\n") : undefined;
+}
+
 /** True for disposable-looking shorteners and link-safety red flags (PRD 5.2). */
 const SHORTENERS = new Set([
   "bit.ly",

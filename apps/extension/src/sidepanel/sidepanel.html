@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JobSafe Tracker</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header class="brand">
+      <h1>JobSafe Tracker</h1>
+      <p class="tagline">Paste or screenshot a post · warning signs, not guarantees</p>
+    </header>
+
+    <main>
+      <section class="card">
+        <p id="auth-line" class="muted">Loading…</p>
+        <div class="row">
+          <button id="sign-in" type="button" class="primary">Sign in</button>
+          <button id="sign-out" type="button" class="ghost" hidden>Sign out</button>
+          <button id="open-dashboard" type="button" class="ghost">Dashboard</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Check a job post</h2>
+        <label class="field">
+          <span>Job post text</span>
+          <textarea
+            id="post-text"
+            rows="8"
+            placeholder="Paste the job post here (Ctrl+V)…"
+          ></textarea>
+        </label>
+
+        <label class="field">
+          <span>Job link (optional, stored only)</span>
+          <input id="link-url" type="url" placeholder="https://…" />
+        </label>
+        <p id="link-info" class="muted" hidden></p>
+
+        <div class="field">
+          <span>Screenshots (OCR runs on this device)</span>
+          <input
+            id="image-input"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/bmp"
+            multiple
+          />
+          <ul id="image-list" class="image-list"></ul>
+          <button id="ocr-button" type="button" class="ghost" disabled>Read screenshots</button>
+          <p id="ocr-status" class="muted" role="status"></p>
+        </div>
+
+        <details class="fields">
+          <summary>Details (optional)</summary>
+          <label class="field"><span>Title</span><input id="field-title" type="text" /></label>
+          <label class="field"><span>Company</span><input id="field-company" type="text" /></label>
+          <label class="field"
+            ><span>Location</span><input id="field-location" type="text"
+          /></label>
+          <label class="field"
+            ><span>Work type</span><input id="field-work-type" type="text"
+          /></label>
+          <label class="field"
+            ><span>Salary text</span><input id="field-salary" type="text"
+          /></label>
+        </details>
+
+        <button id="save-button" type="button" class="primary">Check &amp; save</button>
+        <p id="save-status" class="muted" role="status"></p>
+        <div id="result"></div>
+      </section>
+
+      <section class="card">
+        <h2>Recent captures</h2>
+        <ul id="recent-list" class="recent"></ul>
+        <p id="recent-empty" class="muted">Nothing captured yet.</p>
+      </section>
+
+      <details class="card settings">
+        <summary>Settings</summary>
+        <label class="field">
+          <span>Server URL</span>
+          <input id="api-base" type="url" placeholder="http://localhost:3000" />
+        </label>
+        <button id="save-server" type="button" class="ghost">Save server URL</button>
+        <p id="settings-status" class="muted" role="status"></p>
+      </details>
+    </main>
+
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>

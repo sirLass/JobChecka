@@ -1,74 +1,57 @@
-# Phase 3 Status — Chrome Extension Capture
+# Phase 3 Status — Chrome Extension (PRD v0.2: side panel, no page access)
 
-**Status: code complete, checks green.** Phase 3 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md`
-(Section 6).
+**Status: rebuilt for PRD v0.2, checks green.** Phase 3 of
+`DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Section 6), as amended by PRD v0.2.
+
+## What changed and why
+
+PRD v0.2 removes page capture from JobStreet/Indeed entirely ("by any method:
+DOM reading, screenshot, fetching a link") and turns the extension into a side
+panel where the user supplies the post. The first Phase 3 build (site adapters,
+content script, host permissions, auto-check) was removed rather than kept as
+dead or non-compliant code.
 
 ## What shipped
 
-- **Extension workspace** (`apps/extension`): esbuild build (`pnpm build:extension`,
-  watch with `pnpm dev:extension`) producing a loadable unpacked extension in
-  `apps/extension/dist`. The Manifest V3 manifest is generated from
-  `src/manifest.ts` (typed, single source of truth) with minimal permissions:
-  `storage`, `activeTab`, host access limited to JobStreet PH and Indeed PH.
-- **Site adapters** (`src/content/adapters/`): `JobAdapter` interface, JobStreet PH
-  and Indeed PH adapters. JSON-LD `schema.org/JobPosting` first (including
-  `@graph` nesting), site selectors (`data-automation`, `data-testid`,
-  `#jobDescriptionText`) as fallback. Extraction never throws: a changed layout
-  yields partial fields. Each capture records the adapter version.
-- **Sanitization** (`src/content/sanitize.ts`): HTML → plain text, script/style
-  nodes dropped, control/zero-width/bidi characters stripped, whitespace
-  collapsed, 20k description cap. Contact signals reuse the shared
-  `extractContacts`.
-- **On-page UI** (`src/content/ui.ts`): Shadow DOM button + panel (site CSS
-  cannot reach in, ours cannot leak out). Every value is written with
-  `textContent`; no innerHTML with captured data.
-- **Background service worker**: owns the Supabase session handed over by the
-  web app, refreshes it near expiry, calls the API with a Bearer token,
-  remembers recent captures, caches adapter kill-switch config, and updates the
-  toolbar badge from check risk levels.
-- **Popup**: sign-in state, recent captures with risk badges, paste-a-post form,
-  auto-check opt-in with consent text, server URL setting.
-- **Web app integration**:
-  - `requireUser(request)` now accepts `Authorization: Bearer <supabase token>`
-    in addition to cookies (every route keeps working unchanged).
-  - CORS headers for `/api/*` plus explicit `OPTIONS` handlers on the
-    extension-facing routes (Bearer auth, no cookies, so `*` origin is safe).
-  - `/extension-auth` page: hands the cookie session to the extension via
-    `externally_connectable` messaging (`#ext=<extension id>` from the popup).
-  - `GET /api/extension/config`: public adapter kill switches
-    (`EXTENSION_ADAPTER_*` env) plus the public Supabase URL/anon key the
-    extension needs to refresh its session.
-  - Migration `0002_phase3_extension_capture.sql`: `jobs.adapter_version`.
+- **Side panel extension** (`apps/extension`): MV3 with only `storage` and
+  `sidePanel` permissions, **no host permissions and no content scripts**. The
+  toolbar icon opens the panel (`chrome.sidePanel.setPanelBehavior`).
+- **Input flow (PRD 5.1)**: paste text; optional job link (stored only - parsed
+  for source/job id, tracking parameters stripped, never opened); screenshots
+  (up to 5, PNG/JPEG/WebP/BMP, 5 MB each) read by **on-device Tesseract.js OCR**
+  with the worker, LSTM WASM core, and English traineddata bundled locally (no
+  CDN, no remote code; `wasm-unsafe-eval` is the only CSP addition).
+- **OCR cleanup**: menu-only lines and the signed-in user's email are dropped
+  from OCR text before review; the user always edits the text before saving.
+- **AI field extraction**: the side panel calls `POST /api/extract`; the model
+  proposes title/company/location/work type/salary and the server keeps a value
+  only if it appears in the input (`filterExtractedFields`). Without Groq keys
+  this silently returns empty fields and manual entry continues.
+- **Save + result**: `POST /api/jobs` via the background worker; the panel shows
+  the rules verdict immediately and polls the check until the AI explanation is
+  done. Badge reflects the risk level. Duplicate posts (same user + content
+  hash) return the existing job instead of creating a copy.
+- **Session handoff**: the web app's `/extension-auth` page passes the Supabase
+  session through `externally_connectable`; the worker refreshes it near expiry
+  using the public Supabase config from `GET /api/extension/config`.
+- **Server**: `POST /api/extract`, contact extraction from the description
+  when no contact text is supplied, duplicate detection, and the extension
+  config route now returns `captureSites: []` (the remote switch for any future
+  permitted site).
 
 ## Checks
 
 - `pnpm typecheck` / `lint` / `format:check` ✅
-- `pnpm test` ✅ — 127 tests, including 13 extension tests (adapter fixtures for
-  both sites, DOM fallback, partial extraction, sanitizer/XSS cases)
-- `pnpm build:extension` ✅, `pnpm build:web` ✅
-- CORS verified against `next start`: `GET /api/extension/config` and
-  `OPTIONS /api/jobs` both return the allow-origin/method/header headers.
-
-## Design notes
-
-- Auto-check (opt-in) sends the opened job page to the server, where the rules
-  run first (<1 s). The PRD also wants the rules to run locally in the extension
-  before sending; the rule engine currently lives in `apps/web/lib/scam`, so
-  local pre-run would mean moving it to `packages/shared` (deferred, documented
-  here rather than duplicating the engine).
-- The on-page trigger is the "Check & Save" button. The optional "Track this
-  job?" prompt after the site's own Apply button is not intercepted (it can
-  navigate away before a prompt is useful); the button covers the same flow.
-- `externally_connectable` lists `http://localhost:3000/*` and a production
-  placeholder origin in `src/manifest.ts`; update it with the real domain.
-- No store icons yet (Chrome shows the default icon when loading unpacked);
-  store assets are Phase 5 work.
+- `pnpm test` ✅ (shared link parser, OCR text cleanup/image validation, AI
+  field filtering; the removed adapter fixture tests are gone with the code)
+- `pnpm build:extension` ✅ (manifest has no host permissions; OCR assets
+  ~22 MB in `dist/tesseract`)
+- `pnpm build:web` ✅
 
 ## Still open (user)
 
-1. Apply migrations `0002` (and `0003` from Phase 4) and fill `.env` (Supabase).
-2. Load `apps/extension/dist` in Chrome, sign in through the popup, and run the
-   manual QA checklist on real JobStreet/Indeed pages (layouts change; adapter
-   versions exist for exactly this).
-3. Verify exact hostnames and the production dashboard origin before store
-   submission.
+1. Load `apps/extension/dist` in Chrome and do the manual QA pass (real
+   screenshots across phone/desktop captures, OCR accuracy on messy images).
+2. Fill `.env` (Supabase, Groq) and apply migrations before the end-to-end test.
+3. Add the production dashboard origin to `EXTERNALLY_CONNECTABLE_ORIGINS` and
+   the side panel's server URL when deployed.

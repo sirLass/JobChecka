@@ -62,13 +62,14 @@ Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
   "[company] scam" and "[company] reviews" searches, domain registration
   lookup (RDAP) when the post names a company domain, platform safety guide,
   DOLE fallback; duplicates removed, capped at 5.
-- **Pre-filled capture fallback** (PRD 5.1): when the extension cannot read a
-  post, its panel links to the paste form pre-filled with the captured metadata
-  (title, company, location, work type, salary, source URL - never the post body).
 - **Admin report moderation queue** (PRD 5.5): `/admin/reports` lists
   unreviewed/reviewed scam, false-alarm, and helpful feedback with identity keys
   and reason; "Mark reviewed" writes `reviewed_at`/`reviewed_by` and an audit
   entry.
+
+> After this work, PRD v0.2 (user edit) removed page capture for
+> JobStreet/Indeed in favor of a paste/screenshot extension. The capture code
+> was removed accordingly; see `phase-3-status.md`.
 
 ## Checks
 
@@ -93,10 +94,11 @@ Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
 
 ## Known follow-ups (documented, not done)
 
-- Local rules pre-run in the extension for auto-check (the engine lives in
-  `apps/web`; moving it to `packages/shared` is the prerequisite).
-- "Track this job?" prompt after the site's own Apply button, and optional
-  browser notifications on risk upgrades (Chrome optional permissions).
+- Past-application parsing (PRD 5.3): paste a confirmation email and extract
+  title/company/date.
+- Optional browser notification when a background check raises the risk level.
+- One-click capture for specifically permitted sites only (PRD 5.1 "later";
+  requires written approval and the remote switch).
 - Warning-list import tool (official sources have no documented APIs; terms
   must be respected).
 - AI mode for `eval/run-eval.ts` (manual runs once a Groq key exists).

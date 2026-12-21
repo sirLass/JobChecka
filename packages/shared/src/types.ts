@@ -94,6 +94,15 @@ export interface UserReport {
   keys: ReportKey;
 }
 
+/** Basic fields the AI can extract from a pasted post (each validated against the input). */
+export interface ExtractedJobFields {
+  title?: string;
+  company_name?: string;
+  location?: string;
+  work_type?: string;
+  salary_text?: string;
+}
+
 /** A loaded entry from an official warning or licensed-agency list (Phase 0 sources doc). */
 export interface WarningListEntry {
   list_name: string;

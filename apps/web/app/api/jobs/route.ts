@@ -1,5 +1,5 @@
 import { after, type NextRequest } from "next/server";
-import { contentHash } from "@jobsafe/shared";
+import { contentHash, extractContacts, formatContacts } from "@jobsafe/shared";
 import {
   ApiError,
   corsPreflight,
@@ -83,6 +83,39 @@ export async function POST(request: NextRequest) {
       description: body.description,
     });
 
+    // Duplicate detection per user (PRD v0.2 5.1): same normalized content.
+    // Return the existing job instead of creating a second copy.
+    const { data: existing } = await supabase
+      .from("jobs")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("content_hash", hash)
+      .limit(1)
+      .maybeSingle();
+    if (existing) {
+      const existingId = (existing as { id: string }).id;
+      const [{ data: existingJob }, { data: latestChecks }] = await Promise.all([
+        supabase.from("jobs").select("*").eq("id", existingId).maybeSingle(),
+        supabase
+          .from("scam_checks")
+          .select(
+            "id, risk_level, confidence, rules_fired, status, used_ai, result, error, created_at",
+          )
+          .eq("job_id", existingId)
+          .order("created_at", { ascending: false })
+          .limit(1),
+      ]);
+      return json(
+        {
+          job: existingJob,
+          check: latestChecks?.[0] ?? null,
+          status: "duplicate",
+          reason: "duplicate",
+        },
+        200,
+      );
+    }
+
     const { data: job, error } = await supabase
       .from("jobs")
       .insert({
@@ -95,7 +128,8 @@ export async function POST(request: NextRequest) {
         work_type: body.work_type ?? null,
         salary_text: body.salary_text ?? null,
         description: body.description,
-        contact_text: body.contact_text ?? null,
+        contact_text:
+          body.contact_text ?? formatContacts(extractContacts(body.description)) ?? null,
         adapter_version: body.adapter_version ?? null,
         content_hash: hash,
       })
