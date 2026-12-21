@@ -58,7 +58,7 @@ A free Chrome extension (side panel) and a responsive web dashboard that:
 - Auto-check, "Track this job?" prompts, or importing application lists from job board accounts.
 - Reading the user's email.
 - Auto-applying, crawling or background scans.
-- Resume matching, cover letters, interview prep, job alerts.
+- Resume suggestions (planned for later, see 5.7), cover letters, interview prep, job alerts.
 - Declaring any company legitimate or fraudulent.
 - Selling or sharing user data.
 
@@ -193,6 +193,16 @@ Links the user opens themselves: SEC company search, DMW licensed agency check, 
 - Actions: suspend, delete on request, reset rate limits.
 - Analytics events carry no job content or URLs and can be turned off.
 
+### 5.7 Resume and CV suggestions (Later, not in v1)
+
+- The user pastes resume text and can pick a saved job to tailor it to.
+- Name, email, phone and address are removed on the device before anything is sent; warn that some details may slip through.
+- Suggestions cover unclear bullet points, missing results, spelling, layout order and job skills not shown.
+- The AI never invents experience or skills; it asks the user instead. No scores or hiring predictions.
+- The resume is not stored unless the user chooses to save it.
+- Needs separate consent, and counts toward the daily AI cap.
+- For a High risk job, show a warning and do not offer tailoring.
+
 ---
 
 ## 6. AI Behavior Specification
@@ -258,7 +268,7 @@ Links the user opens themselves: SEC company search, DMW licensed agency check, 
 - Comply with the Data Privacy Act (RA 10173). Designate a data protection officer and check whether NPC registration is required (NPC Circular 2022-04).
 - Recruiter names and contacts are personal data; the user's consent does not cover them. Keep them private and minimal.
 - Plain-language consent before the first AI call: pasted content goes to our server and to Groq. Users who decline get manual entry and rules only.
-- Never deliberately send the user's name, email or resume to the AI. Cleaning may miss some, so say so.
+- Never deliberately send the user's name or email to the AI. Resume text is sent only in the later resume feature (5.7), with separate consent and contact details removed. Cleaning may miss some, so say so.
 - TLS, encryption at rest, row-level security.
 - Access, export, correction, deletion and consent withdrawal; account data removed within 30 days.
 - Avoid provider settings that train on user content; document Groq's retention terms.
@@ -335,7 +345,7 @@ Minimal permissions (side panel, storage), no job-site host permissions, no remo
 - **Alpha:** paste box, rules and dashboard, tested with posts written by the team.
 - **Beta:** screenshot OCR, AI explanations, tools and verification links; 20 to 50 users, after the Section 8.2 checklist.
 - **Public v1:** Chrome Web Store listing, privacy policy, support contact, reporting.
-- **Later:** one-click capture for permitted sites, mobile share target, Filipino UI, community reports at scale.
+- **Later:** resume and CV suggestions (5.7), one-click capture for permitted sites, mobile share target, Filipino UI, community reports at scale.
 
 Detailed tasks belong in `IMPLEMENTATION_PLAN.md`, which needs updating to match this version.
 
