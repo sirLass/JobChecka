@@ -40,11 +40,29 @@ Also set:
 
 ## 4. Data model
 
-The Phase 1 SQL (jobs, applications, scam_checks, reports, warning_lists + RLS policies) lives
-in `IMPLEMENTATION_PLAN.md` section 4.1. Run it in the SQL editor of jobsafe-dev when Phase 1
-starts. RLS is enabled by that script; after running it, users can only see their own rows.
+The schema lives in `apps/web/supabase/migrations/` and is applied in order in the SQL editor
+of `jobsafe-dev` (and later `jobsafe-prod`):
 
-Do not put anything in the `auth` schema beyond Supabase-managed content.
+| File                                | Phase | Adds                                                                          |
+| ----------------------------------- | ----- | ----------------------------------------------------------------------------- |
+| `0001_phase1_schema.sql`            | 1     | jobs, applications, scam_checks, reports, warning_lists, RLS policies         |
+| `0002_phase3_extension_capture.sql` | 3     | `jobs.adapter_version`                                                        |
+| `0003_phase4_ai_checks.sql`         | 4     | `scam_checks.cached`, usage/report indexes                                    |
+| `0004_phase5_admin.sql`             | 5     | profiles, admin_users, admin_audit_log, AI usage columns, `touch_last_seen()` |
+
+After applying `0004`, seed your own account as admin (replace the email):
+
+```sql
+insert into admin_users (user_id) select id from auth.users where email = 'you@example.com';
+```
+
+Then enable TOTP in the dashboard's `/mfa` page before using `/admin`.
+
+RLS is enabled by these scripts; users can only see their own rows. The admin tables have no
+user-facing policies and are only read by server code with the service role.
+
+Do not put anything in the `auth` schema beyond Supabase-managed content (the one trigger on
+`auth.users` in `0004` is the standard Supabase pattern for creating profile rows).
 
 ## 5. Verify (checklist)
 

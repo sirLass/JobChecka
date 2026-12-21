@@ -46,6 +46,8 @@ export interface AiOutcome {
   usedAi: boolean;
   toolResults: Record<string, unknown[]>;
   droppedFlags?: number;
+  usage: { promptTokens: number; completionTokens: number };
+  durationMs: number;
 }
 
 export interface RunAiDeps {
@@ -76,12 +78,20 @@ export async function runAiCheck(
   const rulesLevel = combineRisk(ruleHits);
   const fallback = rulesOnlyResult(ruleHits, rulesLevel);
   if (!deps.client) {
-    return { result: fallback, usedAi: false, toolResults: {} };
+    return {
+      result: fallback,
+      usedAi: false,
+      toolResults: {},
+      usage: { promptTokens: 0, completionTokens: 0 },
+      durationMs: 0,
+    };
   }
 
   const post = toPost(job);
   const postText = buildPostText(post);
   const toolResults: Record<string, unknown[]> = {};
+  const usage = { promptTokens: 0, completionTokens: 0 };
+  let durationMs = 0;
   let correction: string | undefined;
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -92,6 +102,9 @@ export async function runAiCheck(
       toolImpls: deps.toolImpls,
       correction,
     });
+    usage.promptTokens += outcome.usage.promptTokens;
+    usage.completionTokens += outcome.usage.completionTokens;
+    durationMs += outcome.durationMs;
     for (const [name, results] of Object.entries(outcome.toolResults)) {
       (toolResults[name] ??= []).push(...results);
     }
@@ -118,10 +131,12 @@ export async function runAiCheck(
       usedAi: true,
       toolResults,
       droppedFlags: finalized.droppedFlags,
+      usage,
+      durationMs,
     };
   }
 
-  return { result: fallback, usedAi: false, toolResults };
+  return { result: fallback, usedAi: false, toolResults, usage, durationMs };
 }
 
 // ---------------------------------------------------------------------------
@@ -387,6 +402,9 @@ export async function processCheck(checkId: string): Promise<void> {
           tool_results: outcome.toolResults,
           used_ai: outcome.usedAi,
           model: outcome.usedAi ? (client?.model ?? null) : null,
+          prompt_tokens: outcome.usage.promptTokens,
+          completion_tokens: outcome.usage.completionTokens,
+          duration_ms: outcome.durationMs,
           finished_at: new Date().toISOString(),
           error: null,
         })

@@ -53,7 +53,7 @@ function scriptedClient(responses: string[]): ChatClient & { calls: ChatMessage[
       calls.push(messages.map((message) => ({ ...message })));
       const next = responses.shift();
       if (next === undefined) throw new Error("no scripted response left");
-      return { role: "assistant", content: next };
+      return { message: { role: "assistant", content: next } };
     },
   };
 }

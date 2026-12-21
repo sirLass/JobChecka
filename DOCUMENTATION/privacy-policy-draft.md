@@ -22,8 +22,18 @@ warning signs.
 3. **Check results.** Which red-flag rules fired, what they quoted as evidence, AI
    verdict summaries (risk level, confidence, explanation), timestamps. Why: so you see
    the "why" behind every warning, and so the feature keeps working across sessions.
-4. **Aggregate metrics we count internally (no content):** number of AI checks per user
-   per day, error counts. Why: abuse limits and reliability only.
+4. **Account metadata and aggregate metrics (no content):** signup and last-active dates,
+   account status, counts of saved jobs and checks, number of AI checks per user per day,
+   error counts. Why: abuse limits, reliability, and support.
+
+## Who can see your data
+
+- **You**, always: your saved posts, notes, and check results.
+- **Product admins**, only account metadata (email address, signup and last-active dates,
+  job/check counts, account status) for support and abuse handling. They cannot see your
+  job posts, notes, or check results. Admin access is limited to named accounts with
+  mandatory two-factor sign-in, and every admin action on an account (suspend, delete) is
+  written to an audit log.
 
 ## What we do NOT collect or do
 
@@ -64,6 +74,8 @@ e.g. privacy@yourdomain, BEFORE any public listing).
 
 - Transport security (HTTPS) for all client-server traffic.
 - Row Level Security (RLS) so each user can read/write only their own data.
+- Admin access is restricted to named accounts with mandatory two-factor
+  authentication and a written audit trail of account actions.
 - Provider keys live only server-side; the extension bundle contains none.
 - We do not ask for your email password, bank/OTP one-time codes, government ID numbers,
   or any credential. We will never ask you to send us the scammer's "request" messages.

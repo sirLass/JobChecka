@@ -29,9 +29,20 @@ export interface ChatMessage {
   tool_call_id?: string;
 }
 
+/** Token usage reported by the provider, for the admin cost view. */
+export interface ChatUsage {
+  promptTokens: number;
+  completionTokens: number;
+}
+
+export interface ChatCompletion {
+  message: ChatMessage;
+  usage?: ChatUsage;
+}
+
 export interface ChatClient {
   model: string;
-  complete(messages: ChatMessage[], tools: ToolDef[]): Promise<ChatMessage>;
+  complete(messages: ChatMessage[], tools: ToolDef[]): Promise<ChatCompletion>;
 }
 
 /** Real Groq client; null when the server env is not configured (rules-only mode). */
@@ -59,10 +70,21 @@ export function createGroqClient(
         }),
       });
       if (!res.ok) throw new Error(`Groq request failed (${res.status})`);
-      const data = (await res.json()) as { choices?: { message?: ChatMessage }[] };
+      const data = (await res.json()) as {
+        choices?: { message?: ChatMessage }[];
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
+      };
       const message = data.choices?.[0]?.message;
       if (!message) throw new Error("Groq returned no message");
-      return message;
+      return {
+        message,
+        usage: data.usage
+          ? {
+              promptTokens: data.usage.prompt_tokens ?? 0,
+              completionTokens: data.usage.completion_tokens ?? 0,
+            }
+          : undefined,
+      };
     },
   };
 }
@@ -121,6 +143,9 @@ export interface ExplainOutcome {
   content: string | null;
   /** Tool outputs keyed by tool name (all calls, for evidence validation). */
   toolResults: Record<string, unknown[]>;
+  /** Accumulated provider token usage across every model call. */
+  usage: ChatUsage;
+  durationMs: number;
 }
 
 export interface ExplainOptions {
@@ -152,15 +177,27 @@ export async function explainPost(options: ExplainOptions): Promise<ExplainOutco
   }
 
   const toolResults: Record<string, unknown[]> = {};
+  const usage: ChatUsage = { promptTokens: 0, completionTokens: 0 };
+  const startedAt = Date.now();
   let toolCalls = 0;
 
   for (let round = 0; round < maxRounds; round++) {
-    const message = await client.complete(messages, toolDefs);
+    const completion = await client.complete(messages, toolDefs);
+    const message = completion.message;
+    if (completion.usage) {
+      usage.promptTokens += completion.usage.promptTokens;
+      usage.completionTokens += completion.usage.completionTokens;
+    }
     messages.push(message);
 
     const calls = message.tool_calls ?? [];
     if (calls.length === 0) {
-      return { content: message.content ?? null, toolResults };
+      return {
+        content: message.content ?? null,
+        toolResults,
+        usage,
+        durationMs: Date.now() - startedAt,
+      };
     }
 
     for (const call of calls) {
@@ -184,5 +221,5 @@ export async function explainPost(options: ExplainOptions): Promise<ExplainOutco
     }
   }
 
-  return { content: null, toolResults };
+  return { content: null, toolResults, usage, durationMs: Date.now() - startedAt };
 }

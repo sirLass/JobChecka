@@ -1,0 +1,77 @@
+# Phase 5 Status — Hardening, Admin Dashboard, Launch
+
+**Status: codeable work complete, checks green. Launch steps remain user-only.**
+Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
+
+## What shipped
+
+### Owner/admin dashboard (plan 10.5)
+
+- **Migration `0004_phase5_admin.sql`**: `profiles` (status, last_seen_at),
+  `admin_users`, `admin_audit_log`, AI usage columns on `scam_checks`
+  (`prompt_tokens`, `completion_tokens`, `duration_ms`), RLS with no user
+  policies, a signup trigger that creates profiles, and a security-definer
+  `touch_last_seen()` function (daily activity, no access to `status`).
+- **Server-side guard** (`lib/admin/guard.ts`): membership checked on every
+  `/admin` page and API call; non-admins get a 404 so the area is invisible.
+  Once an admin enrolls TOTP, the session must reach `aal2` or access is blocked.
+- **Pages**: `/admin` (users, jobs by source, checks by status/risk, AI calls,
+  tokens, estimated spend, average duration), `/admin/users` (search by email,
+  pagination, per-user counts, suspend/unsuspend/delete), `/admin/health`
+  (queue backlog, failures, adapter capture health, audit trail, threshold
+  alerts), `/mfa` (TOTP enroll/verify).
+- **API actions**: `POST /api/admin/users/:id/suspend` (bans at the auth level
+  via `ban_duration`, mirrors `profiles.status`), `DELETE /api/admin/users/:id`.
+  Both are admin-only, refuse self-targeting, and write to the audit log.
+- **AI accounting**: the Groq loop accumulates provider token usage and duration;
+  the worker stores them per check. Spend is estimated from configurable prices
+  (`AI_PRICE_INPUT_PER_MTOK` / `AI_PRICE_OUTPUT_PER_MTOK`).
+- **Privacy text** updated (settings page and privacy-policy draft): admins see
+  account metadata only, never job content.
+
+### Hardening (plan 10.1)
+
+- **CSP**: the web app sends a nonce-based Content-Security-Policy from
+  `proxy.ts` (`script-src 'self' 'nonce-…' 'strict-dynamic'`,
+  `object-src 'none'`, `frame-ancestors 'none'`, Supabase-only `connect-src`).
+  Verified at runtime: every script carries the nonce, and the app has no
+  inline styles or `dangerouslySetInnerHTML`. Static pages were made dynamic
+  (`app/layout.tsx`), which nonces require.
+- **Extension CSP**: explicit `script-src 'self'; object-src 'none'` in the
+  generated manifest; no remote code anywhere in the bundle.
+- **Dependency audit**: `pnpm audit --prod` reports no known vulnerabilities.
+- **Logging review**: every `console.*` in app code logs an error code or
+  message only - no post text, emails, or tokens. API errors never echo body
+  content.
+- **Secrets**: root `.env` only, gitleaks still enforced in CI.
+- **Next.js security upgrade**: 16.4.3 → 16.5.3 (`experimental.agentUpgrade`).
+
+## Checks
+
+- `pnpm typecheck` / `lint` / `format:check` ✅
+- `pnpm test` ✅ (new: admin metrics/usage/alert helpers)
+- `pnpm build:web` ✅ (all routes dynamic, `/admin*` and `/mfa` built)
+- `pnpm build:extension` ✅
+- Runtime CSP check against `next start`: header present, 13 nonced elements,
+  zero inline style tags/attributes on the login page.
+
+## Still open (needs real accounts / deployment / people)
+
+1. Apply migrations `0001`-`0004`, seed `admin_users`, enable TOTP - needs Supabase.
+2. Backups/restore test, account-deletion end-to-end check, load test of the
+   check endpoint - need a deployed environment.
+3. Chrome Web Store listing (icons, screenshots, privacy disclosures),
+   domain/store-name check, legal review + NPC registration, support mailbox.
+4. Beta with 20-50 users, survey, and triage of every false alarm.
+5. Monitoring wiring (Sentry without post content, uptime check) and email
+   delivery for the health alerts (the dashboard banner exists; email is an
+   external provider decision).
+
+## Known follow-ups (documented, not done)
+
+- Local rules pre-run in the extension for auto-check (the engine lives in
+  `apps/web`; moving it to `packages/shared` is the prerequisite).
+- Warning-list import tool (official sources have no documented APIs; terms
+  must be respected).
+- AI mode for `eval/run-eval.ts` (manual runs once a Groq key exists).
+- Durable (cross-instance) rate limiting; the current limiter is per-instance.

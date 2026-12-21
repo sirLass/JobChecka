@@ -40,6 +40,11 @@ function readRootEnv() {
 
 const rootEnv = readRootEnv();
 
+// Every value the server may read (secrets included) comes from the single
+// root .env. NOTE: `env` is inlined into the bundle at build time wherever it
+// is referenced, so NEVER reference a server-only key from client code.
+const rootValue = (key) => process.env[key] ?? rootEnv[key];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
@@ -48,12 +53,15 @@ const nextConfig = {
     agentUpgrade: "security",
   },
   env: {
-    NEXT_PUBLIC_SUPABASE_URL:
-      process.env.NEXT_PUBLIC_SUPABASE_URL ?? rootEnv.NEXT_PUBLIC_SUPABASE_URL,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY:
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? rootEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    SUPABASE_SERVICE_ROLE_KEY:
-      process.env.SUPABASE_SERVICE_ROLE_KEY ?? rootEnv.SUPABASE_SERVICE_ROLE_KEY,
+    NEXT_PUBLIC_SUPABASE_URL: rootValue("NEXT_PUBLIC_SUPABASE_URL"),
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: rootValue("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
+    SUPABASE_SERVICE_ROLE_KEY: rootValue("SUPABASE_SERVICE_ROLE_KEY"),
+    GROQ_API_KEY: rootValue("GROQ_API_KEY"),
+    GROQ_MODEL: rootValue("GROQ_MODEL"),
+    SAFE_BROWSING_API_KEY: rootValue("SAFE_BROWSING_API_KEY"),
+    AI_DAILY_LIMIT_PER_USER: rootValue("AI_DAILY_LIMIT_PER_USER"),
+    AI_PRICE_INPUT_PER_MTOK: rootValue("AI_PRICE_INPUT_PER_MTOK"),
+    AI_PRICE_OUTPUT_PER_MTOK: rootValue("AI_PRICE_OUTPUT_PER_MTOK"),
   },
   async headers() {
     return [

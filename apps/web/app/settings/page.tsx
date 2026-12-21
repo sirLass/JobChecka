@@ -69,8 +69,12 @@ export default function SettingsPage() {
           <CardContent className="text-sm text-zinc-600">
             <p>
               JobSafe Tracker stores only the job posts you choose to save, plus the status and
-              notes you write. Nothing is read in the background, and your data is visible only to
-              you.
+              notes you write. Nothing is read in the background. Your saved posts, notes, and check
+              results are visible only to you.
+            </p>
+            <p className="mt-2">
+              For support and abuse handling, product admins can see account metadata (email, signup
+              and last-active dates, counts, account status) but never your job content.
             </p>
           </CardContent>
         </Card>

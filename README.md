@@ -10,7 +10,8 @@ deterministic rules engine + AI explanations with tool calling.
   [`phase-1`](DOCUMENTATION/phase-1-status.md),
   [`phase-2`](DOCUMENTATION/phase-2-status.md),
   [`phase-3`](DOCUMENTATION/phase-3-status.md),
-  [`phase-4`](DOCUMENTATION/phase-4-status.md)
+  [`phase-4`](DOCUMENTATION/phase-4-status.md),
+  [`phase-5`](DOCUMENTATION/phase-5-status.md)
 
 ## Repository layout
 

@@ -1,10 +1,10 @@
-# @jobsafe/web — Dashboard + API (Phases 1–4)
+# @jobsafe/web — Dashboard + API (Phases 1–5)
 
 Next.js App Router dashboard for **JobSafe Tracker**: sign in, save jobs by
 pasting the post or capturing from the Chrome extension, track application
 status, see a rules-based scam check with quoted evidence plus an AI
 explanation, export or delete your data.
-Companion to `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Phases 1–4) and the
+Companion to `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Phases 1–5) and the
 Supabase runbook `DOCUMENTATION/supabase-setup.md`.
 
 ## Stack
@@ -32,8 +32,12 @@ Supabase runbook `DOCUMENTATION/supabase-setup.md`.
    `next.config.mjs` loads these from the repo root; real `process.env` wins if set.
 3. **Apply the schema** — run the migrations in order
    (`0001_phase1_schema.sql`, `0002_phase3_extension_capture.sql`,
-   `0003_phase4_ai_checks.sql`) in the SQL editor of the dev project (tables,
-   indexes, triggers, and RLS policies).
+   `0003_phase4_ai_checks.sql`, `0004_phase5_admin.sql`) in the SQL editor of
+   the dev project (tables, indexes, triggers, and RLS policies). Then seed
+   your admin account:
+   ```sql
+   insert into admin_users (user_id) select id from auth.users where email = 'you@example.com';
+   ```
 4. **Allow the auth redirect** — Supabase Dashboard → Authentication → URL
    Configuration → add `http://localhost:3000/**` to Redirect URLs (and your
    production URL when deployed).
@@ -108,6 +112,8 @@ explanation is stored in `result` after validation.
 | GET/POST         | `/api/jobs/:id/check`          | Poll the latest check · enqueue a (re-)check            |
 | POST             | `/api/reports`                 | Scam / false-alarm / helpful feedback (internal)        |
 | GET              | `/api/extension/config`        | Public adapter kill switches + Supabase public config   |
+| POST             | `/api/admin/users/:id/suspend` | Admin: suspend/unsuspend (auth ban + audit log)         |
+| DELETE           | `/api/admin/users/:id`         | Admin: delete an account (audit log)                    |
 | GET              | `/api/export?format=csv\|json` | Download your data                                      |
 | DELETE           | `/api/account`                 | Permanently delete the account (cascades)               |
 
@@ -116,9 +122,26 @@ with Zod, cap description at 20,000 chars, and apply a per-user rate limit
 (in-memory brake; durable store for the hard caps comes in Phase 5). `/api/*`
 also answers CORS preflight for the Chrome extension.
 
-## Deliberately NOT in Phases 1–4
+## Admin dashboard (Phase 5)
 
-- Admin dashboard and analytics (Phase 5, plan 10.5)
-- Monitoring, backups, load tests, beta program, Chrome Web Store listing (Phase 5)
-- Durable (cross-instance) rate limiting and the AI queue on a hosted service:
-  checks run post-response via Next `after()`; see DOCUMENTATION/phase-4-status.md
+`/admin` (overview), `/admin/users` (account metadata, suspend/delete),
+`/admin/health` (queue, failures, audit trail, alert thresholds), `/mfa`
+(TOTP setup). Access is server-checked membership in `admin_users`; non-admins
+get a 404. Enrolled admins must reach `aal2` (verified 2FA) before using it.
+Admins see metadata only - never job posts, notes, or check results - and every
+account action is written to `admin_audit_log`.
+
+## Security posture
+
+- Nonce-based CSP set in `proxy.ts` (all scripts/styles nonced; no inline
+  styles or raw HTML injection in the app).
+- RLS on every user table; service-role keys are server-only.
+- API routes validate with Zod, cap input sizes, rate limit per user, and never
+  echo request content in errors or logs.
+
+## Not yet done (launch items)
+
+- Real Supabase/Groq/Safe Browsing keys and a deployed environment
+- Backups/restore test, load test, account-deletion E2E on a live DB
+- Chrome Web Store listing, legal review/NPC registration, beta program
+- Monitoring/uptime wiring and email delivery for health alerts

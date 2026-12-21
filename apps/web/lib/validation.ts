@@ -96,3 +96,8 @@ export const reportCreateSchema = z.object({
   job_id: z.uuid().optional(),
   reason: z.string().trim().max(2000).optional(),
 });
+
+/** Admin: suspend (ban at the auth level) or unsuspend an account. */
+export const adminSuspendSchema = z.object({
+  suspended: z.boolean(),
+});

@@ -44,4 +44,9 @@ export const manifest = {
     },
   ],
   externally_connectable: { matches: EXTERNALLY_CONNECTABLE_ORIGINS },
+  // MV3 already forbids remote code; state the strictest workable policy
+  // explicitly (hardening, plan 10.1).
+  content_security_policy: {
+    extension_pages: "script-src 'self'; object-src 'none';",
+  },
 };

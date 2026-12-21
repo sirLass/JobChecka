@@ -14,6 +14,11 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+// Required by the nonce-based CSP in proxy.ts: static pages are rendered at
+// build time, before a per-request nonce exists. This app is fully
+// per-user/authenticated, so dynamic rendering is the right default.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">

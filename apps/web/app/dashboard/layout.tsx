@@ -1,7 +1,17 @@
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
 import { SignOutButton } from "@/components/sign-out-button";
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  // Record daily activity for admin metrics (at most one write per user/day).
+  // Missing config or an unapplied migration must never break the dashboard.
+  try {
+    const supabase = await createClient();
+    await supabase.rpc("touch_last_seen");
+  } catch {
+    // Proxy handles auth redirects; this is best-effort telemetry only.
+  }
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-zinc-200 bg-white">

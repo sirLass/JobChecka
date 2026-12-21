@@ -27,7 +27,7 @@ function scriptedClient(responses: ChatMessage[]): ChatClient & { calls: ChatMes
       calls.push(messages.map((message) => ({ ...message })));
       const next = responses.shift();
       if (!next) throw new Error("no scripted response left");
-      return next;
+      return { message: next };
     },
   };
 }
