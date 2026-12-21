@@ -42,6 +42,11 @@ const rootEnv = readRootEnv();
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    // Marks that this app's Next.js version was chosen by the security
+    // upgrade flow (`next upgrade --agent=security`).
+    agentUpgrade: "security",
+  },
   env: {
     NEXT_PUBLIC_SUPABASE_URL:
       process.env.NEXT_PUBLIC_SUPABASE_URL ?? rootEnv.NEXT_PUBLIC_SUPABASE_URL,
