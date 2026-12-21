@@ -43,6 +43,10 @@ Also set:
 The schema lives in `apps/web/supabase/migrations/` and is applied in order in the SQL editor
 of `jobsafe-dev` (and later `jobsafe-prod`):
 
+> Shortcut: `node tools/combine-migrations.mjs` prints all migrations as one script, so a
+> single paste into the SQL editor is enough. It is not idempotent - use it on a database
+> that has not applied them yet.
+
 | File                                | Phase | Adds                                                                          |
 | ----------------------------------- | ----- | ----------------------------------------------------------------------------- |
 | `0001_phase1_schema.sql`            | 1     | jobs, applications, scam_checks, reports, warning_lists, RLS policies         |
