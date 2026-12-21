@@ -1,11 +1,14 @@
 import { LIMITS_STATEMENT } from "@jobsafe/shared";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CheckActions } from "@/components/check-actions";
+import { CheckPoller } from "@/components/check-poller";
 import { buildVerificationLinks, type VerificationInput } from "@/lib/verification/links";
 
 /**
  * Scam-check verdict panel (PRD 5.2 "Output shown to the user").
  * Word rules: results describe warning signs, never certify anything as safe
- * or legit, and never accuse a named company. Server component — no client JS.
+ * or legit, and never accuse a named company. Server component; the poller and
+ * feedback buttons are small client islands.
  */
 
 export interface CheckRuleHit {
@@ -15,12 +18,32 @@ export interface CheckRuleHit {
   explanation: string;
 }
 
+export interface AiRedFlag {
+  issue: string;
+  evidence: string;
+  severity: "low" | "medium" | "high";
+}
+
+/** Validated AI explanation stored in scam_checks.result (PRD 6.2). */
+export interface AiCheckResult {
+  risk_level: string;
+  confidence: string;
+  red_flags: AiRedFlag[];
+  missing_info: string[];
+  positive_signs: string[];
+  what_to_do: string[];
+  limits: string;
+}
+
 export interface ScamCheckView {
   risk_level: string;
   confidence: string;
   rules_fired: CheckRuleHit[];
   used_ai: boolean;
   created_at: string;
+  status?: string;
+  result?: AiCheckResult | null;
+  error?: string | null;
 }
 
 const RULE_LABELS: Record<string, string> = {
@@ -60,32 +83,42 @@ const VERDICTS: Record<
   },
 };
 
-const SEVERITY_RANK: Record<CheckRuleHit["severity"], number> = {
-  high: 0,
-  medium: 1,
-  low: 2,
-};
+const SEVERITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
-function severityBadgeClass(severity: CheckRuleHit["severity"]): string {
+function severityBadgeClass(severity: string): string {
   if (severity === "high") return "bg-red-100 text-red-800";
   if (severity === "medium") return "bg-amber-100 text-amber-800";
   return "bg-zinc-100 text-zinc-800";
 }
 
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <h3 className="text-sm font-medium text-zinc-500">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
 export function ScamCheckPanel({
   check,
   verification,
+  jobId,
 }: {
   check: ScamCheckView | null;
   verification: VerificationInput;
+  jobId?: string;
 }) {
   const links = buildVerificationLinks(verification);
   const verdict = check ? VERDICTS[check.risk_level] : undefined;
   const hits = check
     ? [...(check.rules_fired ?? [])].sort(
-        (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity],
+        (a, b) => (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9),
       )
     : [];
+  const ai = check?.result ?? null;
+  const pending = check?.status === "pending" || check?.status === "running";
+  const failed = check?.status === "failed";
 
   return (
     <Card>
@@ -93,7 +126,11 @@ export function ScamCheckPanel({
         <CardTitle>Scam check</CardTitle>
         <CardDescription>
           {check
-            ? "Rules-based check of the saved post text."
+            ? check.used_ai
+              ? "Rules plus an AI explanation. Every AI red flag is checked against the post text in code."
+              : pending
+                ? "Rules result is ready. A deeper AI explanation is running."
+                : "Rules-based check of the saved post text."
             : "No scam check recorded for this job yet. Checks run automatically when a post is saved."}
         </CardDescription>
       </CardHeader>
@@ -107,36 +144,114 @@ export function ScamCheckPanel({
                 {verdict.label}
               </span>
               <p className="mt-2 text-sm text-zinc-900">{verdict.body}</p>
+              <p className="mt-1 text-xs text-zinc-600">
+                Confidence: {ai?.confidence ?? check.confidence}
+              </p>
             </div>
 
+            {pending && jobId ? (
+              <div className="rounded-md border border-amber-300 bg-amber-50 p-3">
+                <p className="text-sm text-amber-900">
+                  The AI explanation is still running. You can leave this page; the result is saved
+                  when it finishes.
+                </p>
+                <div className="mt-2">
+                  <CheckPoller jobId={jobId} status={check.status} />
+                </div>
+              </div>
+            ) : null}
+
+            {failed ? (
+              <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+                The deeper check did not finish. The rules result below still applies.
+                {jobId ? " You can re-run it." : ""}
+              </p>
+            ) : null}
+
             {hits.length > 0 ? (
-              <ul className="flex flex-col gap-3">
-                {hits.map((hit, i) => (
-                  <li key={`${hit.id}-${i}`} className="rounded-md border border-zinc-200 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium text-zinc-900">
-                        {RULE_LABELS[hit.id] ?? hit.id}
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${severityBadgeClass(hit.severity)}`}
-                      >
-                        {hit.severity}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-zinc-700">{hit.explanation}</p>
-                    {hit.evidence ? (
+              <Section title="What the rules noticed">
+                <ul className="mt-2 flex flex-col gap-3">
+                  {hits.map((hit, i) => (
+                    <li key={`${hit.id}-${i}`} className="rounded-md border border-zinc-200 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-zinc-900">
+                          {RULE_LABELS[hit.id] ?? hit.id}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${severityBadgeClass(hit.severity)}`}
+                        >
+                          {hit.severity}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm text-zinc-700">{hit.explanation}</p>
+                      {hit.evidence ? (
+                        <blockquote className="mt-2 border-l-4 border-zinc-300 pl-3 text-sm italic text-zinc-600">
+                          “{hit.evidence}”
+                        </blockquote>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
+
+            {ai && ai.red_flags.length > 0 ? (
+              <Section title="Red flags from the AI explanation">
+                <ul className="mt-2 flex flex-col gap-3">
+                  {ai.red_flags.map((flag, i) => (
+                    <li
+                      key={`${flag.issue}-${i}`}
+                      className="rounded-md border border-zinc-200 p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-zinc-900">{flag.issue}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${severityBadgeClass(flag.severity)}`}
+                        >
+                          {flag.severity}
+                        </span>
+                      </div>
                       <blockquote className="mt-2 border-l-4 border-zinc-300 pl-3 text-sm italic text-zinc-600">
-                        “{hit.evidence}”
+                        “{flag.evidence}”
                       </blockquote>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
+
+            {ai && ai.missing_info.length > 0 ? (
+              <Section title="Missing information">
+                <ul className="mt-1 list-disc pl-5 text-sm text-zinc-700">
+                  {ai.missing_info.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
+
+            {ai && ai.positive_signs.length > 0 ? (
+              <Section title="Positive signs">
+                <ul className="mt-1 list-disc pl-5 text-sm text-zinc-700">
+                  {ai.positive_signs.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
+
+            {ai && ai.what_to_do.length > 0 ? (
+              <Section title="What to do next">
+                <ul className="mt-1 list-disc pl-5 text-sm text-zinc-700">
+                  {ai.what_to_do.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+              </Section>
             ) : null}
 
             {links.length > 0 ? (
-              <div>
-                <h3 className="text-sm font-medium text-zinc-500">Verify it yourself</h3>
+              <Section title="Verify it yourself">
                 <ul className="mt-2 flex flex-col gap-2">
                   {links.map((link) => (
                     <li key={link.url}>
@@ -152,10 +267,12 @@ export function ScamCheckPanel({
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Section>
             ) : null}
 
             <p className="text-xs text-zinc-500">{LIMITS_STATEMENT}</p>
+
+            {jobId ? <CheckActions jobId={jobId} /> : null}
           </div>
         ) : (
           <p className="text-sm text-zinc-600">

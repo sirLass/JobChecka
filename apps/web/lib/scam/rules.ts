@@ -160,7 +160,7 @@ const NON_WEBSITE_HOSTS = new Set([
   "fiverr.com",
 ]);
 
-const FREE_EMAIL_DOMAINS = new Set([
+export const FREE_EMAIL_DOMAINS = new Set([
   "gmail.com",
   "googlemail.com",
   "yahoo.com",

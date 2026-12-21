@@ -6,13 +6,17 @@ deterministic rules engine + AI explanations with tool calling.
 
 - Product spec: [`DOCUMENTATION/PRD.md`](DOCUMENTATION/PRD.md)
 - Build plan: [`DOCUMENTATION/IMPLEMENTATION_PLAN.md`](DOCUMENTATION/IMPLEMENTATION_PLAN.md)
-- Phase status: [`DOCUMENTATION/phase-0-status.md`](DOCUMENTATION/phase-0-status.md)
+- Phase status: [`DOCUMENTATION/phase-0-status.md`](DOCUMENTATION/phase-0-status.md),
+  [`phase-1`](DOCUMENTATION/phase-1-status.md),
+  [`phase-2`](DOCUMENTATION/phase-2-status.md),
+  [`phase-3`](DOCUMENTATION/phase-3-status.md),
+  [`phase-4`](DOCUMENTATION/phase-4-status.md)
 
 ## Repository layout
 
 ```
 apps/
-  web/            Next.js dashboard + API (Phase 1)
+  web/            Next.js dashboard + API (Phases 1-4)
   extension/      Chrome MV3 extension, JobStreet PH + Indeed PH adapters (Phase 3)
 packages/
   shared/         Shared types, constants, pure helpers (all phases)
@@ -28,8 +32,9 @@ DOCUMENTATION/    PRD, implementation plan, ToS review, threat model, legal draf
 pnpm install
 pnpm lint          # eslint
 pnpm format:check  # prettier
-pnpm typecheck     # typescript (packages/shared)
+pnpm typecheck     # typescript (shared + web + extension)
 pnpm test          # vitest
+pnpm build:extension  # loadable MV3 extension in apps/extension/dist
 ```
 
 Everything runs as a pnpm workspace. Real secrets live only in `.env` (never committed),

@@ -61,7 +61,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     if (row) {
       const { data: checks } = await supabase
         .from("scam_checks")
-        .select("risk_level, confidence, rules_fired, used_ai, created_at")
+        .select("risk_level, confidence, rules_fired, status, used_ai, result, error, created_at")
         .eq("job_id", id)
         .order("created_at", { ascending: false })
         .limit(1);
@@ -190,6 +190,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
           <ScamCheckPanel
             check={check}
+            jobId={job.id}
             verification={{
               companyName: job.company_name ?? undefined,
               sourceUrl: job.source_url ?? undefined,

@@ -61,6 +61,8 @@ export const jobCreateSchema = z.object({
       `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters`,
     ),
   contact_text: z.string().trim().max(4000).optional(),
+  /** Reported by the extension adapter that produced the capture (traceability). */
+  adapter_version: z.string().trim().max(100).optional(),
 });
 
 export const jobPatchSchema = z.object({
@@ -90,7 +92,7 @@ export const jobsListQuerySchema = z.object({
 });
 
 export const reportCreateSchema = z.object({
-  kind: z.enum(["scam", "false_alarm"]),
+  kind: z.enum(["scam", "false_alarm", "helpful"]),
   job_id: z.uuid().optional(),
   reason: z.string().trim().max(2000).optional(),
 });

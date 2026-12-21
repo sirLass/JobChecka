@@ -29,10 +29,10 @@ export async function GET(_request: NextRequest, ctx: { params: Promise<{ id: st
     if (error) throw new ApiError(500, "Could not load the job");
     if (!data) throw badId();
 
-    // Latest scam check for the check panel (rules-only in Phase 2).
+    // Latest scam check for the check panel (rules + optional AI explanation).
     const { data: checks } = await supabase
       .from("scam_checks")
-      .select("id, risk_level, confidence, rules_fired, status, used_ai, created_at")
+      .select("id, risk_level, confidence, rules_fired, status, used_ai, result, error, created_at")
       .eq("job_id", id)
       .order("created_at", { ascending: false })
       .limit(1);

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JobSafe Tracker</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="brand">
+      <div>
+        <h1>JobSafe Tracker</h1>
+        <p class="tagline">Private job tracker · warning signs, not guarantees</p>
+      </div>
+    </header>
+
+    <main>
+      <section class="card" id="auth-section">
+        <p id="auth-line" class="muted">Loading…</p>
+        <div class="row">
+          <button id="sign-in" type="button" class="primary">Sign in</button>
+          <button id="sign-out" type="button" class="ghost" hidden>Sign out</button>
+          <button id="open-dashboard" type="button" class="ghost">Dashboard</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Recent captures</h2>
+        <ul id="recent-list" class="recent"></ul>
+        <p id="recent-empty" class="muted">
+          Nothing captured yet. Open a JobStreet or Indeed job page.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Paste a post</h2>
+        <label class="field">
+          <span>Post text</span>
+          <textarea id="paste-text" rows="4" placeholder="Paste the job post here…"></textarea>
+        </label>
+        <label class="field">
+          <span>Job URL (optional)</span>
+          <input id="paste-url" type="url" placeholder="https://…" />
+        </label>
+        <button id="paste-submit" type="button" class="primary">Check &amp; save</button>
+        <p id="paste-status" class="muted" role="status"></p>
+      </section>
+
+      <details class="card settings">
+        <summary>Settings</summary>
+        <label class="check">
+          <input id="auto-check" type="checkbox" />
+          <span>
+            Auto-check job pages I open. Only the single job page you open is read and sent to your
+            server for checking; nothing runs in the background or on listings.
+          </span>
+        </label>
+        <label class="field">
+          <span>Server URL</span>
+          <input id="api-base" type="url" placeholder="http://localhost:3000" />
+        </label>
+        <button id="save-server" type="button" class="ghost">Save server URL</button>
+        <p id="settings-status" class="muted" role="status"></p>
+      </details>
+    </main>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

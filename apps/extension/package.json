@@ -2,6 +2,21 @@
   "name": "@jobsafe/extension",
   "version": "0.1.0",
   "private": true,
-  "description": "Chrome MV3 extension for JobStreet PH / Indeed PH capture (Phase 3). Placeholder manifest until scaffolding in Phase 3.",
-  "scripts": {}
+  "type": "module",
+  "description": "Chrome MV3 extension for JobStreet PH / Indeed PH capture, on-page checks, and popup tools.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@jobsafe/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/jsdom": "^30.0.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "typescript": "^5.9.3"
+  }
 }

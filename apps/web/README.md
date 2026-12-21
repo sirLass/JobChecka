@@ -1,9 +1,10 @@
-# @jobsafe/web — Dashboard + API (Phase 1 + Phase 2)
+# @jobsafe/web — Dashboard + API (Phases 1–4)
 
 Next.js App Router dashboard for **JobSafe Tracker**: sign in, save jobs by
-pasting the post, track application status, see an instant rules-based scam
-check with quoted evidence, export or delete your data.
-Companion to `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Phases 1–2) and the
+pasting the post or capturing from the Chrome extension, track application
+status, see a rules-based scam check with quoted evidence plus an AI
+explanation, export or delete your data.
+Companion to `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Phases 1–4) and the
 Supabase runbook `DOCUMENTATION/supabase-setup.md`.
 
 ## Stack
@@ -14,6 +15,8 @@ Supabase runbook `DOCUMENTATION/supabase-setup.md`.
 - **Zod 4** validation on every API route + per-user rate limiting
 - **Rule engine** (Phase 2): `lib/scam/` — deterministic, no AI, unit tested
   against `eval/dataset`
+- **AI explanation** (Phase 4): Groq tool calling + code-side validation
+  (`lib/scam/groq.ts`, `tools.ts`, `validate.ts`, `process-check.ts`)
 
 ## Quick start
 
@@ -27,9 +30,10 @@ Supabase runbook `DOCUMENTATION/supabase-setup.md`.
    SUPABASE_SERVICE_ROLE_KEY=...   # needed for self-service account deletion
    ```
    `next.config.mjs` loads these from the repo root; real `process.env` wins if set.
-3. **Apply the schema** — run `apps/web/supabase/migrations/0001_phase1_schema.sql`
-   in the SQL editor of the dev project (creates tables, indexes, triggers, and
-   RLS policies).
+3. **Apply the schema** — run the migrations in order
+   (`0001_phase1_schema.sql`, `0002_phase3_extension_capture.sql`,
+   `0003_phase4_ai_checks.sql`) in the SQL editor of the dev project (tables,
+   indexes, triggers, and RLS policies).
 4. **Allow the auth redirect** — Supabase Dashboard → Authentication → URL
    Configuration → add `http://localhost:3000/**` to Redirect URLs (and your
    production URL when deployed).
@@ -62,28 +66,37 @@ Dev-project auth settings required to run: **Confirm email = OFF**, new users
 allowed. With `SUPABASE_SERVICE_ROLE_KEY` set it also cleans up the users.
 Exit code 0 → all attacks blocked.
 
-## Scam checks (Phase 2)
+## Scam checks (Phases 2–4)
 
-Saving a job (paste **or** capture) runs the deterministic rules engine and
-writes a `scam_checks` row (status `done`, `used_ai: false`). The job detail
-page shows the verdict — `Warning signs found` / `Some warning signs` /
-`No red flags found` — with the exact quoted evidence per rule, plus official
-verification links (SEC, DMW, JobStreet safety guide) and the standard limits
-statement. The engine never calls anything "safe" and never accuses a company.
+Saving a job (paste **or** extension capture) runs the deterministic rules engine
+immediately and writes a `scam_checks` row. If `GROQ_API_KEY` + `GROQ_MODEL` are
+set, the post is also queued for a background AI explanation with tool calls
+(email/website match, RDAP domain age, Safe Browsing lookup, warning lists,
+community report counts); otherwise the check stays rules-only.
 
-- `POST /api/jobs` → returns `{ job, check, status: "saved" }` (check = rules result)
+The job detail page shows the verdict — `Warning signs found` / `Some warning
+signs` / `No red flags found` — with the exact quoted evidence per rule, the AI
+red flags (each validated against the post text in code), official verification
+links (SEC, DMW, JobStreet safety guide), the standard limits statement,
+feedback buttons, and a re-run button. The engine never calls anything "safe"
+and never accuses a company.
+
+- `POST /api/jobs` → returns `{ job, check, status }` (rules now, AI queued)
 - `GET /api/jobs/:id` → returns `{ job, check }` (latest check row)
+- `POST /api/jobs/:id/check` → enqueue a (re-)check; `GET` → poll it
 - Rules + combiner: `lib/scam/rules.ts`, `lib/scam/score.ts`
 - Salary sanity: `lib/scam/salary.ts` + `lib/scam/salary-reference.json`
   (role-family bands in monthly PHP; only offers > 2× ceiling get flagged)
+- AI layer: `lib/scam/groq.ts` (loop), `tools.ts` (tool defs/impls),
+  `validate.ts` (guardrails), `process-check.ts` (cache, cap, worker)
 - Verification links: `lib/verification/links.ts`
 - Tuning/eval: `pnpm eval` (repo root) runs `eval/run-eval.ts` over
   `eval/dataset` and prints recall / legit-high-risk numbers. Report-only.
 
-Rule outputs per job are stored in `scam_checks.rules_fired` (JSONB) so later
-phases (AI explanation, re-run button) can reuse them without recomputing.
+Rule outputs per job are stored in `scam_checks.rules_fired` (JSONB); the AI
+explanation is stored in `result` after validation.
 
-## API endpoints (implemented in Phase 1 + Phase 2)
+## API endpoints (implemented through Phase 4)
 
 | Method           | Path                           | Purpose                                                 |
 | ---------------- | ------------------------------ | ------------------------------------------------------- |
@@ -92,18 +105,20 @@ phases (AI explanation, re-run button) can reuse them without recomputing.
 | POST             | `/auth/signout`                | Clear the session cookies                               |
 | GET/POST/DELETE  | `/api/jobs`                    | List (filters/page) · create · delete ALL               |
 | GET/PATCH/DELETE | `/api/jobs/:id`                | Detail (with latest check) · edit/status/notes · delete |
-| POST             | `/api/reports`                 | Scam / false-alarm report (internal)                    |
+| GET/POST         | `/api/jobs/:id/check`          | Poll the latest check · enqueue a (re-)check            |
+| POST             | `/api/reports`                 | Scam / false-alarm / helpful feedback (internal)        |
+| GET              | `/api/extension/config`        | Public adapter kill switches + Supabase public config   |
 | GET              | `/api/export?format=csv\|json` | Download your data                                      |
 | DELETE           | `/api/account`                 | Permanently delete the account (cascades)               |
 
-All routes require auth, validate with Zod, cap description at 20,000 chars,
-and apply a per-user rate limit (in-memory brake; durable store for the hard
-caps comes in Phase 5).
+All routes require auth (cookies, or Bearer token for the extension), validate
+with Zod, cap description at 20,000 chars, and apply a per-user rate limit
+(in-memory brake; durable store for the hard caps comes in Phase 5). `/api/*`
+also answers CORS preflight for the Chrome extension.
 
-## Deliberately NOT in Phase 1–2
+## Deliberately NOT in Phases 1–4
 
-- Groq AI explanations, tool checks, and the background worker (Phase 4/7.6) —
-  the check is rules-only for now; the `scam_checks` row already carries the
-  fields (`result`, `tool_results`, `model`, retries) so the upgrade path is
-  pure Phase 4 work
-- Extension capture + session hand-off (Phase 3)
+- Admin dashboard and analytics (Phase 5, plan 10.5)
+- Monitoring, backups, load tests, beta program, Chrome Web Store listing (Phase 5)
+- Durable (cross-instance) rate limiting and the AI queue on a hosted service:
+  checks run post-response via Next `after()`; see DOCUMENTATION/phase-4-status.md

@@ -35,6 +35,9 @@ jobs:
       - name: Tests
         run: pnpm test
 
+      - name: Build Chrome extension
+        run: pnpm build:extension
+
       - name: Scam rule eval
         run: node eval/run-eval.ts
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { ZodType } from "zod";
 import { createClient } from "./supabase/server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 /** Shared helpers for authenticated, Zod-validated API route handlers. */
@@ -25,17 +26,48 @@ interface AuthContext {
   user: User;
 }
 
+/** `Authorization: Bearer <supabase access token>` (extension requests). */
+function bearerToken(request?: Request): string | null {
+  const header = request?.headers.get("authorization") ?? "";
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  return match?.[1]?.trim() || null;
+}
+
 /**
- * Require a signed-in user (session cookies). Throws ApiError(401) otherwise.
- * Data access goes through `supabase` (user session) so RLS scopes every query.
+ * Require a signed-in user. Two ways in:
+ * - web app: session cookies (pass no request)
+ * - extension: `Authorization: Bearer <token>` (pass the request)
+ * Throws ApiError(401) otherwise. Data access goes through `supabase` so RLS
+ * scopes every query to the caller either way.
  */
-export async function requireUser(): Promise<AuthContext> {
+export async function requireUser(request?: Request): Promise<AuthContext> {
+  const token = bearerToken(request);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (token && url && anon) {
+    const supabase = createSupabaseClient(url, anon, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data.user) {
+      throw new ApiError(401, "Sign in to continue");
+    }
+    return { supabase, user: data.user };
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) {
     throw new ApiError(401, "Sign in to continue");
   }
   return { supabase, user: data.user };
+}
+
+/** CORS preflight for extension (chrome-extension://) callers; Bearer auth, no cookies. */
+export function corsPreflight(): Response {
+  return new Response(null, { status: 204 });
 }
 
 /** Parse and validate a JSON request body against a Zod schema. */

@@ -1,17 +1,38 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { contentHash } from "@jobsafe/shared";
-import { ApiError, handleApiError, json, parseBody, parseQuery, requireUser } from "@/lib/api";
+import {
+  ApiError,
+  corsPreflight,
+  handleApiError,
+  json,
+  parseBody,
+  parseQuery,
+  requireUser,
+} from "@/lib/api";
 import { jobCreateSchema, jobsListQuerySchema } from "@/lib/validation";
 import { rateLimit, rateLimitKey } from "@/lib/rate-limit";
 import { runRules } from "@/lib/scam/rules";
-import { combineRisk, confidenceFor } from "@/lib/scam/score";
+import { combineRisk } from "@/lib/scam/score";
+import {
+  insertRulesOnlyCheck,
+  processCheck,
+  queueAiCheck,
+  type CheckJob,
+} from "@/lib/scam/process-check";
 
 /**
  * GET  /api/jobs  — list the signed-in user's jobs (filters, search, pagination).
- * POST /api/jobs  — create a job (capture or paste), run the instant rules check
- *                   (plan section 3: save -> run rules), and record the result.
+ * POST /api/jobs  — create a job (extension capture or paste), run the instant
+ *                   rules check (plan section 3: save -> run rules), and record
+ *                   the result. The extension authenticates with a Bearer token.
  * DELETE /api/jobs — delete ALL of the user's jobs (settings page).
  */
+
+export function OPTIONS() {
+  return corsPreflight();
+}
+
+export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
   try {
@@ -47,7 +68,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await parseBody(request, jobCreateSchema);
-    const { supabase, user } = await requireUser();
+    const { supabase, user } = await requireUser(request);
 
     const limit = rateLimit(rateLimitKey(["jobs-post", user.id]), 30, 60_000);
     if (!limit.ok) {
@@ -74,6 +95,7 @@ export async function POST(request: NextRequest) {
         salary_text: body.salary_text ?? null,
         description: body.description,
         contact_text: body.contact_text ?? null,
+        adapter_version: body.adapter_version ?? null,
         content_hash: hash,
       })
       .select()
@@ -105,29 +127,44 @@ export async function POST(request: NextRequest) {
       sourceUrl: body.source_url,
     });
     const level = combineRisk(ruleHits);
-    const at = new Date().toISOString();
 
-    // Non-fatal if persisting fails: the job is saved either way.
-    const { data: check, error: checkError } = await supabase
-      .from("scam_checks")
-      .insert({
-        job_id: (job as { id: string }).id,
-        user_id: user.id,
-        risk_level: level,
-        confidence: confidenceFor(level),
-        rules_fired: ruleHits,
-        status: "done",
-        used_ai: false,
-        started_at: at,
-        finished_at: at,
-      })
-      .select()
-      .single();
-    if (checkError) {
-      console.error("[api/jobs] scam check insert failed:", checkError.code);
+    // Queue the AI/tool check in the background (plan 7.6). When AI is not
+    // configured, capped for today, or served from cache this returns the
+    // applicable check row; otherwise it inserts a pending one.
+    const queued = await queueAiCheck({
+      supabase,
+      userId: user.id,
+      job: job as CheckJob,
+      ruleHits,
+      level,
+    });
+
+    let check: unknown = queued.check;
+    if (!check) {
+      // Rules-only result (Phase 2 behavior, still the default without AI keys).
+      check = await insertRulesOnlyCheck(
+        supabase,
+        user.id,
+        (job as { id: string }).id,
+        ruleHits,
+        level,
+      );
     }
 
-    return json({ job, check: check ?? null, status: "saved" }, 201);
+    if (queued.queuedCheckId) {
+      const checkId = queued.queuedCheckId;
+      after(() => processCheck(checkId));
+    }
+
+    return json(
+      {
+        job,
+        check,
+        status: queued.queuedCheckId ? "pending" : "done",
+        reason: queued.reason ?? null,
+      },
+      201,
+    );
   } catch (error) {
     return handleApiError(error);
   }
