@@ -25,6 +25,9 @@ warning signs.
 4. **Account metadata and aggregate metrics (no content):** signup and last-active dates,
    account status, counts of saved jobs and checks, number of AI checks per user per day,
    error counts. Why: abuse limits, reliability, and support.
+5. **Screenshots you add:** read on your device with on-device OCR; the image is
+   discarded immediately and only the extracted text remains (and is saved only if you
+   choose to save the job). Images are never uploaded.
 
 ## Who can see your data
 
