@@ -56,6 +56,8 @@ export interface CaptureResult {
   status: string;
   dashboardUrl: string;
   duplicate?: boolean;
+  /** Why AI did not run, when applicable (consent_required, daily_limit, ...). */
+  reason?: string;
 }
 
 /** Public server config (Supabase URL/anon key for session refresh). */

@@ -26,7 +26,15 @@ export const manifest = {
   minimum_chrome_version: "116",
   permissions: ["storage", "sidePanel"],
   background: { service_worker: "background.js", type: "module" as const },
-  action: { default_title: "JobSafe Tracker" },
+  action: {
+    default_title: "JobSafe Tracker",
+    default_icon: {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png",
+    },
+  },
+  icons: { "16": "icons/icon-16.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
   side_panel: { default_path: "sidepanel.html" },
   externally_connectable: { matches: EXTERNALLY_CONNECTABLE_ORIGINS },
   // No remote code. 'wasm-unsafe-eval' is required for Tesseract's local

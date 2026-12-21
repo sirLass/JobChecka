@@ -4,7 +4,7 @@
  * All captured text is rendered with textContent, never as HTML.
  */
 
-import { parseJobLink } from "@jobsafe/shared";
+import { isLinkOnly, parseJobLink, splitLikelyPosts } from "@jobsafe/shared";
 import { CHECK_POLL_INTERVAL_MS, CHECK_POLL_MAX_ATTEMPTS } from "../config.ts";
 import {
   sendMessage,
@@ -337,10 +337,41 @@ async function pollCheck(capture: CaptureResult): Promise<void> {
 // Save
 // ---------------------------------------------------------------------------
 
+/** Several posts in one paste: let the user choose before checking (PRD 5.1). */
+function renderPostPicker(posts: string[]): void {
+  ui.result.replaceChildren();
+  const box = element("div", "result");
+  box.append(element("p", "result-heading", "Several posts found"));
+  box.append(element("p", "muted", "Choose the one you want to check:"));
+  posts.forEach((postText, index) => {
+    const preview = postText.replace(/\s+/g, " ").slice(0, 90);
+    const button = element("button", "picker", `Post ${index + 1}: ${preview}…`);
+    button.type = "button";
+    button.addEventListener("click", () => {
+      ui.postText.value = postText;
+      ui.result.replaceChildren();
+      ui.saveStatus.textContent = "Post selected. Review it, then click Check & save.";
+    });
+    box.append(button);
+  });
+  ui.result.append(box);
+}
+
 ui.saveButton.addEventListener("click", async () => {
   const description = ui.postText.value.trim();
   if (!description) {
     ui.saveStatus.textContent = "Paste the job post (or read a screenshot) first.";
+    return;
+  }
+  if (isLinkOnly(description)) {
+    ui.saveStatus.textContent =
+      "That's only a link. Copy the job post text (Ctrl+A, Ctrl+C on the job page) and paste it here.";
+    return;
+  }
+  const posts = splitLikelyPosts(description);
+  if (posts.length > 1) {
+    renderPostPicker(posts);
+    ui.saveStatus.textContent = "Several posts found - choose which one to check.";
     return;
   }
 
@@ -377,7 +408,11 @@ ui.saveButton.addEventListener("click", async () => {
     const capture = response.data;
     ui.saveStatus.textContent = capture.duplicate
       ? "You already saved this post - showing the existing job."
-      : "";
+      : capture.reason === "consent_required"
+        ? "Saved. AI explanations need your consent first: Dashboard → Settings."
+        : capture.reason === "daily_limit"
+          ? "Saved. The daily AI limit is reached; rules checks still work."
+          : "";
     if (capture.check) renderCheck(ui.result, capture.check, capture.dashboardUrl);
     if (capture.check?.status === "pending" || capture.check?.status === "running") {
       void pollCheck(capture);

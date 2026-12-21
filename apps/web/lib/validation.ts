@@ -111,8 +111,14 @@ export const aiChecksSchema = z.object({
   enabled: z.boolean(),
 });
 
+/** Settings: explicit consent before the first AI call (PRD 8.1). */
+export const aiConsentSchema = z.object({
+  consent: z.enum(["granted", "declined"]),
+});
+
 /** AI field extraction from a pasted / OCR'd post. */
 export const extractFieldsSchema = z.object({
+  kind: z.enum(["job_post", "application_email"]).default("job_post"),
   description: z
     .string()
     .trim()
@@ -121,4 +127,13 @@ export const extractFieldsSchema = z.object({
       MAX_DESCRIPTION_LENGTH,
       `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters`,
     ),
+});
+
+/** Past application: a confirmation email plus optionally corrected fields. */
+export const pastApplicationSchema = z.object({
+  email_text: z.string().trim().min(1, "Paste the email first").max(MAX_DESCRIPTION_LENGTH),
+  title: z.string().trim().max(200).optional(),
+  company_name: z.string().trim().max(200).optional(),
+  applied_at: z.string().datetime({ offset: true }).optional(),
+  status: z.enum(APPLICATION_STATUS_VALUES).default("applied"),
 });

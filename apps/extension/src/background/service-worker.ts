@@ -119,6 +119,7 @@ interface JobsCreateResponse {
   job?: { id?: string };
   check?: CheckSummary | null;
   status?: string;
+  reason?: string | null;
 }
 
 async function saveJob(payload: CapturePayload): Promise<CaptureResult> {
@@ -146,6 +147,7 @@ async function saveJob(payload: CapturePayload): Promise<CaptureResult> {
     status: data.status ?? check?.status ?? "saved",
     dashboardUrl: `${baseUrl}${WEB_PATHS.dashboard}/jobs/${jobId}`,
     duplicate: data.status === "duplicate",
+    reason: data.reason ?? undefined,
   };
 }
 

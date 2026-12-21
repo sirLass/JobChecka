@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AiChecksToggle } from "@/components/ai-checks-toggle";
+import { AiSettings, type AiConsent } from "@/components/ai-settings";
 import { DeleteAllJobs } from "@/components/delete-all-jobs";
 import { DeleteAccount } from "@/components/delete-account";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,18 +9,24 @@ export const metadata: Metadata = {
   title: "Settings",
 };
 
-async function readAiChecksEnabled(): Promise<boolean> {
+async function readAiSettings(): Promise<{ enabled: boolean; consent: AiConsent }> {
   try {
     const supabase = await createClient();
-    const { data } = await supabase.rpc("my_ai_checks_enabled");
-    return data !== false;
+    const [{ data: enabled }, { data: consent }] = await Promise.all([
+      supabase.rpc("my_ai_checks_enabled"),
+      supabase.rpc("my_ai_consent"),
+    ]);
+    return {
+      enabled: enabled !== false,
+      consent: consent === "granted" || consent === "declined" ? consent : null,
+    };
   } catch {
-    return true; // unconfigured / migration not applied: default on
+    return { enabled: true, consent: null }; // unconfigured / migrations not applied
   }
 }
 
 export default async function SettingsPage() {
-  const aiChecksEnabled = await readAiChecksEnabled();
+  const ai = await readAiSettings();
 
   return (
     <section className="w-full max-w-2xl">
@@ -60,7 +66,7 @@ export default async function SettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <AiChecksToggle initialEnabled={aiChecksEnabled} />
+            <AiSettings initialEnabled={ai.enabled} initialConsent={ai.consent} />
           </CardContent>
         </Card>
 

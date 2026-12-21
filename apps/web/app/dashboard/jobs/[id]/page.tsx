@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { JobActions } from "@/components/job-actions";
+import { JobEditForm } from "@/components/job-edit-form";
 import { ScamCheckPanel, type ScamCheckView } from "@/components/scam-check-panel";
 
 export const metadata: Metadata = {
@@ -179,6 +180,19 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                 {job.description}
               </p>
             </div>
+
+            <JobEditForm
+              job={{
+                id: job.id,
+                title: job.title,
+                company_name: job.company_name,
+                location: job.location,
+                work_type: job.work_type,
+                salary_text: job.salary_text,
+                source_url: job.source_url,
+                contact_text: job.contact_text,
+              }}
+            />
           </CardContent>
         </Card>
 

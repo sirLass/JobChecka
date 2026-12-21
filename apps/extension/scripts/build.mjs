@@ -11,7 +11,7 @@
  */
 
 import { build, context } from "esbuild";
-import { copyFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -65,6 +65,8 @@ async function copyStatic() {
   for (const file of ["sidepanel.html", "sidepanel.css"]) {
     await copyFile(path.join(root, "src/sidepanel", file), path.join(dist, file));
   }
+  // Icons and any other static assets.
+  await cp(path.join(root, "static"), dist, { recursive: true });
 }
 
 /**

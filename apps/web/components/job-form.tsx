@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { MAX_DESCRIPTION_LENGTH } from "@jobsafe/shared";
+import { isLinkOnly, MAX_DESCRIPTION_LENGTH } from "@jobsafe/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -53,6 +53,12 @@ export function JobForm({ initial }: { initial?: Partial<FieldState> }) {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isLinkOnly(fields.description)) {
+      setError(
+        "That's only a link. Copy the job post text (Ctrl+A, Ctrl+C on the job page) and paste it here.",
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     try {

@@ -38,6 +38,14 @@ export default async function NewJobPage({
         Paste the job post text below. Only this post is saved — nothing is read in the background.
         A rules-based scam check runs automatically the moment it is saved.
       </p>
+      <p className="mb-6 text-sm">
+        <a
+          href="/dashboard/past"
+          className="font-medium text-teal-700 underline-offset-2 hover:underline"
+        >
+          Already applied somewhere? Add a past application from a confirmation email →
+        </a>
+      </p>
       <JobForm initial={initial} />
     </section>
   );

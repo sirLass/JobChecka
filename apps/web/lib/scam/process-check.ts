@@ -158,7 +158,7 @@ export interface QueueOutcome {
   check: ScamCheckRow | null;
   /** Set when a pending AI check was inserted and must be processed. */
   queuedCheckId: string | null;
-  reason?: "not_configured" | "daily_limit" | "disabled_by_user";
+  reason?: "not_configured" | "daily_limit" | "disabled_by_user" | "consent_required";
 }
 
 const CACHE_MAX_AGE_DAYS = 14;
@@ -214,6 +214,17 @@ export async function queueAiCheck(deps: {
 
   if (!createGroqClient()) {
     return { check: null, queuedCheckId: null, reason: "not_configured" };
+  }
+
+  // Explicit consent before the first AI call (PRD 8.1). Undecided users keep
+  // the rules result; declining turns AI off entirely.
+  const { data: consent } = await supabase.rpc("my_ai_consent");
+  if (consent !== "granted") {
+    return {
+      check: null,
+      queuedCheckId: null,
+      reason: consent === "declined" ? "disabled_by_user" : "consent_required",
+    };
   }
 
   // Per-user AI toggle (Settings). A missing profile defaults to enabled.

@@ -1,15 +1,17 @@
 import type { NextRequest } from "next/server";
 import { corsPreflight, handleApiError, json, parseBody, requireUser } from "@/lib/api";
 import { rateLimit, rateLimitKey } from "@/lib/rate-limit";
+import { extractApplicationFields } from "@/lib/scam/extract-application";
 import { extractJobFields } from "@/lib/scam/extract";
 import { createGroqClient } from "@/lib/scam/groq";
 import { extractFieldsSchema } from "@/lib/validation";
 
 /**
- * POST /api/extract { description }
- * AI extracts title/company/location/work type/salary from a pasted post.
- * Values are validated against the input server-side. Without Groq keys the
- * route returns empty fields (`ai: false`) and the client keeps manual entry.
+ * POST /api/extract { description, kind? }
+ * AI extracts fields from a pasted post (`job_post`) or a confirmation email
+ * (`application_email`). Values are validated against the input server-side.
+ * Without Groq keys the route returns empty fields (`ai: false`) and the
+ * client keeps manual entry.
  */
 
 export const maxDuration = 30;
@@ -31,7 +33,10 @@ export async function POST(request: NextRequest) {
     const client = createGroqClient();
     if (!client) return json({ fields: {}, ai: false });
 
-    const fields = await extractJobFields(body.description, client);
+    const fields =
+      body.kind === "application_email"
+        ? await extractApplicationFields(body.description, client)
+        : await extractJobFields(body.description, client);
     return json({ fields, ai: true });
   } catch (error) {
     return handleApiError(error);

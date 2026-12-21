@@ -49,6 +49,8 @@ of `jobsafe-dev` (and later `jobsafe-prod`):
 | `0002_phase3_extension_capture.sql` | 3     | `jobs.adapter_version`                                                        |
 | `0003_phase4_ai_checks.sql`         | 4     | `scam_checks.cached`, usage/report indexes                                    |
 | `0004_phase5_admin.sql`             | 5     | profiles, admin_users, admin_audit_log, AI usage columns, `touch_last_seen()` |
+| `0005_phase5_prd_gaps.sql`          | 5     | latest-check summary on jobs, AI toggle, application_events, report review    |
+| `0006_phase5_ai_consent.sql`        | 5     | `profiles.ai_consent` + get/set consent functions                             |
 
 After applying `0004`, seed your own account as admin (replace the email):
 

@@ -66,6 +66,20 @@ Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
   unreviewed/reviewed scam, false-alarm, and helpful feedback with identity keys
   and reason; "Mark reviewed" writes `reviewed_at`/`reviewed_by` and an audit
   entry.
+- **AI consent** (PRD 8.1): `profiles.ai_consent` + security-definer functions;
+  the worker refuses AI work until the user grants consent, and declining turns
+  the AI toggle off (rules still run). Settings and the side panel show the
+  choice.
+- **Past applications** (PRD 5.3): `/dashboard/past` accepts a confirmation
+  email, optionally extracts title/company/date with AI (validated against the
+  email), and saves the job with an `applied` application + history event.
+- **Multi-post and link-only handling** (PRD 5.1): a paste that is just a URL
+  is rejected with "paste the post"; a paste with several hiring headers or
+  separators shows a picker so only one post is checked.
+- **Edit job fields** from the job detail page (PRD 5.3 actions).
+- **Extension icons** generated and wired into the manifest (store asset base),
+  and `tools/import-warning-list.mjs` converts a manually downloaded official
+  CSV list into reviewed SQL inserts for `warning_lists`.
 
 > After this work, PRD v0.2 (user edit) removed page capture for
 > JobStreet/Indeed in favor of a paste/screenshot extension. The capture code
@@ -94,12 +108,10 @@ Phase 5 of `DOCUMENTATION/IMPLEMENTATION_PLAN.md` (Sections 10.1, 10.5).
 
 ## Known follow-ups (documented, not done)
 
-- Past-application parsing (PRD 5.3): paste a confirmation email and extract
-  title/company/date.
+- Playwright E2E: the package download timed out on this network; the plan's
+  E2E suite still needs to be added and run against a seeded test database.
 - Optional browser notification when a background check raises the risk level.
 - One-click capture for specifically permitted sites only (PRD 5.1 "later";
   requires written approval and the remote switch).
-- Warning-list import tool (official sources have no documented APIs; terms
-  must be respected).
 - AI mode for `eval/run-eval.ts` (manual runs once a Groq key exists).
 - Durable (cross-instance) rate limiting; the current limiter is per-instance.
